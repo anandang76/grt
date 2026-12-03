@@ -68,20 +68,30 @@ function fanout(key, msg) {
   for (const ws of set) if (ws.readyState === ws.OPEN) ws.send(s);
 }
 
+let strategy = null; // headless auto-trader, when AUTO_TRADE=on
+
 function onTick(tick) {
   lastTick.set(tick.s, tick);
   fanout(tick.s, { t: 'tick', d: tick });
+  strategy?.onTick(tick);
 }
 
 function onDepth(d) {
   if (!d.s) return;
   lastDepth.set(d.s, d);
   fanout(d.s, { t: 'depth', d });
+  strategy?.onDepth(d);
 }
 
 const { createFeed } = await import(`./feeds/${FEED.replace(/[^a-z]/g, '')}.js`);
 const feed = await createFeed({ onTick, onDepth, log });
 log(`feed "${FEED}" ready`);
+
+if (process.env.AUTO_TRADE === 'on' && FEED === 'dhan') {
+  const { startStrategy } = await import('./strategy.js');
+  strategy = startStrategy({ feed, backend: process.env.BACKEND_URL || 'http://127.0.0.1:8000', secret: SECRET, log });
+  log('auto-trader ENABLED (LUPIN, M&M)');
+}
 
 // Normalise a sub/unsub message into [{ key, segment?, securityId?, mode }].
 function items(msg) {
@@ -182,6 +192,7 @@ server.listen(PORT, () => log(`tick service on ws://localhost:${PORT}/ws`));
 
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
+    strategy?.stop();
     feed.close?.();
     wss.close();
     server.close(() => process.exit(0));

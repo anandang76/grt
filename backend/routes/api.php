@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\MasterListController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AutoController;
 use App\Http\Controllers\BrokerController;
 use App\Http\Controllers\CandlesController;
 use App\Http\Controllers\OptionsController;
@@ -36,6 +37,14 @@ Route::get('/ticker/feed-config', function (Request $r) {
     // null token so the feed stays idle (no Dhan auth attempts / reconnect noise) — the charts
     // then serve stored history only until someone updates the token.
     return ['token' => $c['ready'] ? $c['token'] : null, 'clientId' => $c['ready'] ? $c['client_id'] : null, 'instruments' => $instruments];
+});
+
+// Headless auto-trader (Node engine), authenticated by TICKER_SECRET inside the controller.
+Route::controller(AutoController::class)->prefix('auto')->group(function () {
+    Route::get('/chain/{symbol}', 'chain')->where('symbol', '.*');
+    Route::get('/seed/{symbol}', 'seed')->where('symbol', '.*');
+    Route::get('/positions', 'positions');
+    Route::post('/trade', 'trade');
 });
 
 Route::prefix('auth')->name('auth.')->controller(AuthController::class)->group(function () {

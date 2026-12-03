@@ -104,16 +104,16 @@ export default function Positions() {
             </thead>
             <tbody>
               {live.map(({ p, l }) => (
-                <tr key={p.id}>
+                <tr key={p.id} className={l.sellPnl != null && l.sellPnl < 0 ? 'pos-loss' : ''}>
                   <td className="when">{fmtWhen(p.opened_at)}</td>
-                  <td className="sym"><b>{p.dhan_symbol || `${p.underlying} ${p.strike} ${p.option_type}`}</b><span className={`exch exch-${exchOf(p.segment).toLowerCase()}`}>{exchOf(p.segment)}</span></td>
+                  <td className="sym"><b>{p.dhan_symbol || `${p.underlying} ${p.strike} ${p.option_type}`}</b>{p.source === 'auto' && <span className="auto-tag">AUTO</span>}<span className={`exch exch-${exchOf(p.segment).toLowerCase()}`}>{exchOf(p.segment)}</span></td>
                   <td className="num">{p.qty}</td>
                   <td className="num">{fmtPrice(p.avg_price)}</td>
                   <td className="num">{l.ltp != null ? fmtPrice(l.ltp) : '—'}</td>
                   <td className="num sell-px">{l.sell != null ? fmtPrice(l.sell) : '—'}</td>
                   <td className={`num ${pnlClass(l.ltpPnl)}`}>{signed(l.ltpPnl)}</td>
                   <td className={`num ${pnlClass(l.sellPnl)}`}>{signed(l.sellPnl)}</td>
-                  <td className="acts"><button type="button" className="btn btn-xs btn-danger" disabled={busyId === p.id} onClick={() => square(p)}>{busyId === p.id ? '…' : 'Square off'}</button></td>
+                  <td className="acts"><button type="button" className={`btn btn-xs btn-danger${l.sellPnl != null && l.sellPnl < 0 ? ' pos-cut' : ''}`} disabled={busyId === p.id} onClick={() => square(p)}>{busyId === p.id ? '…' : l.sellPnl != null && l.sellPnl < 0 ? 'Square off now' : 'Square off'}</button></td>
                 </tr>
               ))}
             </tbody>

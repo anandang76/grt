@@ -496,3 +496,10 @@ main.bare-main{padding-top:0;padding-bottom:6px;min-height:100vh}
 .pos-fill{display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
 .pos-fill .tag{font-size:10px;font-weight:700;text-transform:uppercase;background:var(--card);border:1px solid var(--line);padding:1px 6px;border-radius:4px}
 @media(max-width:820px){.pos-summary{grid-template-columns:repeat(2,1fr)}}
+
+/* ---- Auto-trade markers on the positions table ---- */
+.auto-tag{font-size:9px;font-weight:800;letter-spacing:.04em;color:var(--warn);background:var(--warn-soft);border-radius:4px;padding:1px 5px}
+.pos-table tr.pos-loss td{background:var(--err-soft)}
+.pos-table tr.pos-loss:hover td{background:var(--err-soft)}
+.pos-cut{animation:pos-cut-pulse 1.4s ease-in-out infinite;font-weight:700}
+@keyframes pos-cut-pulse{0%,100%{box-shadow:0 0 0 0 rgba(208,52,44,.0)}50%{box-shadow:0 0 0 3px rgba(208,52,44,.25)}}
