@@ -22,11 +22,17 @@ class CandlesController extends Controller
             return response()->json(['message' => 'Unknown symbol.'], 404);
         }
 
-        // Near-live: pull today's latest intraday from Dhan before serving (used by the poller).
-        // Only when the token is within its 18-hour window; otherwise serve stored history as-is.
+        // Near-live pull before serving. `days=N` (Refresh button) deletes & re-fetches the last N
+        // trading days from Dhan; otherwise just today. Only while the token is within its 18-hour
+        // window; otherwise serve stored history as-is.
         if ($r->boolean('fresh') && DhanClient::isMapped($symbol) && DhanCredentials::isReady()) {
             try {
-                app(HistoryService::class)->updateDay($symbol, CarbonImmutable::now('Asia/Kolkata')->format('Y-m-d'));
+                $days = (int) $r->integer('days');
+                if ($days > 1) {
+                    app(HistoryService::class)->updateRecent($symbol, min($days, 10));
+                } else {
+                    app(HistoryService::class)->updateDay($symbol, CarbonImmutable::now('Asia/Kolkata')->format('Y-m-d'));
+                }
             } catch (\Throwable $e) {
                 // ignore; fall back to whatever is stored
             }

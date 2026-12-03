@@ -19,6 +19,39 @@ use Illuminate\Support\Facades\DB;
  */
 class HistoryService
 {
+    /**
+     * Refresh the last N trading days (today included, up to the current minute) for one symbol:
+     * each day is deleted and re-pulled from Dhan (via updateDay). Days Dhan returns nothing for
+     * (holidays) are left untouched. Returns ['days'=>int,'minutes'=>int,'dates'=>string[]].
+     */
+    public function updateRecent(string $symbol, int $days = 5): array
+    {
+        $dates = $this->recentTradingDays(max(1, $days));
+        $minutes = 0;
+        $done = 0;
+        foreach ($dates as $date) {
+            $res = $this->updateDay($symbol, $date);
+            if ($res['minutes'] > 0) {
+                $minutes += $res['minutes'];
+                $done++;
+            }
+        }
+        return ['days' => $done, 'minutes' => $minutes, 'dates' => $dates];
+    }
+
+    /** The last $count weekdays (IST), today included, oldest first. */
+    private function recentTradingDays(int $count): array
+    {
+        $out = [];
+        $d = CarbonImmutable::now('Asia/Kolkata');
+        for ($guard = 0; count($out) < $count && $guard < 40; $guard++, $d = $d->subDay()) {
+            if (! $d->isWeekend()) {
+                $out[] = $d->format('Y-m-d');
+            }
+        }
+        return array_reverse($out);
+    }
+
     /** Update one trading day for one symbol. Returns ['minutes'=>int,'buckets'=>int]. */
     public function updateDay(string $symbol, string $date): array
     {

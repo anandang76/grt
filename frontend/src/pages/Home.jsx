@@ -106,8 +106,8 @@ function SymbolCharts({ symbol, kind, tick, live }) {
     <div className="charts-wrap">
       <div className="charts-top">
         <span className="charts-top-sym">{symbol} <span className={`exch exch-${(live === false ? 'nse' : kind === 'commodity' ? 'mcx' : 'nse')}`}>{kind === 'commodity' ? 'MCX' : kind === 'index' ? 'IDX' : 'NSE'}</span></span>
-        <button className="btn btn-sm btn-line" onClick={refresh} disabled={refreshing} title="Clear today & re-pull per-minute data from Dhan">
-          {refreshing ? 'Refreshing…' : '↻ Refresh'}
+        <button className="btn btn-sm btn-line" onClick={refresh} disabled={refreshing} title="Delete & re-pull the last 5 trading days from Dhan (today up to now)">
+          {refreshing ? 'Refreshing 5 days…' : '↻ Refresh 5d'}
         </button>
       </div>
       {oneMin.length > 0 && <SignalBadge p1={p1} p5={p5} />}

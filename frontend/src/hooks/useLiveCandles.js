@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCandles } from '../lib/candles';
 import { marketOpen } from '../lib/market';
 import { computeUTBot } from '../lib/utBot';
-import { fetchStoredCandles } from '../lib/watchlist';
+import { fetchStoredCandles, refreshCandles } from '../lib/watchlist';
 
 // Roll a live LTP tick into the forming 1-min / 5-min candle (or start a new one), recomputing
 // the UT Bot so BUY/SELL signals and the trailing stop update in real time.
@@ -28,12 +28,12 @@ export function useLiveCandles(symbol, kind, tick) {
   const [refreshing, setRefreshing] = useState(false);
   const st = useRef(null);
 
-  // Clear today's rows and re-pull per-minute data from Dhan (server deletes + reinserts +
-  // recomputes the UT Bot), then reseed the chart. Live ticks continue after.
+  // Delete & re-pull the last 5 trading days from Dhan (server deletes + reinserts + recomputes
+  // the UT Bot per day, today up to the current minute), then reseed the chart. Live ticks continue.
   const refresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      const r = await fetchStoredCandles(symbol, true);
+      const r = await refreshCandles(symbol, 5);
       if (r.oneMin?.length) {
         st.current = { one: r.oneMin.map((b) => ({ ...b })), five: r.fiveMin.map((b) => ({ ...b })) };
         setData({ oneMin: st.current.one, fiveMin: st.current.five });
