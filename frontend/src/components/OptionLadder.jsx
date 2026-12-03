@@ -52,7 +52,7 @@ export default function OptionLadder({ symbol, spot, dir }) {
   const [chain, setChain] = useState(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(null); // expanded leg key
-  const [each, setEach] = useState(2);
+  const [each, setEach] = useState(3);
 
   useEffect(() => {
     let on = true;
