@@ -84,6 +84,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('/paper/positions', [PaperController::class, 'index']);
     Route::get('/paper/positions/{id}', [PaperController::class, 'show']);
     Route::post('/paper/positions', [PaperController::class, 'store']);
+    Route::post('/paper/positions/rebuy', [PaperController::class, 'rebuy']);
     Route::post('/paper/positions/{id}/squareoff', [PaperController::class, 'squareOff']);
     Route::get('/auto/status', [AutoController::class, 'status']);
 

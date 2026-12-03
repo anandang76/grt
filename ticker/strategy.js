@@ -49,7 +49,8 @@ export function startStrategy({ feed, backend, secret, log }) {
   const state = {};        // symbol -> { bars, spot, chain, atm, p1, p5, prevCombined, pos, busy }
   const optDepth = new Map(); // securityId -> depth packet
   const optMeta = new Map();  // securityId -> { symbol, type, strike, lot, leg }
-  let openCount = 0;
+  const positions = new Map(); // open positions by id (auto + manual rebuys), all chased uniformly
+  const hasAutoSide = (sym, type) => { for (const p of positions.values()) if (p.symbol === sym && p.type === type && p.source === 'auto') return true; return false; };
 
   async function api(path, body) {
     const r = await fetch(backend + path, { method: body ? 'POST' : 'GET', headers: { 'X-Ticker-Secret': secret, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -83,34 +84,28 @@ export function startStrategy({ feed, backend, secret, log }) {
   async function resync() {
     try {
       const r = await api('/api/auto/positions');
-      openCount = r.open_count;
-      const heldIds = {}; // underlying -> { CE: id, PE: id }
+      const seen = new Set();
       for (const p of r.positions) {
         const st = state[p.underlying];
         if (!st) continue;
-        const t = p.option_type; // CE | PE
-        (heldIds[p.underlying] ||= {})[t] = p.id;
-        const prev = st.pos[t];
-        st.pos[t] = {
-          id: p.id, symbol: p.underlying, securityId: p.security_id, type: t, avg: p.avg_price,
-          qty: p.qty, legs: p.stages_done.length, strike: p.strike, segment: p.segment, dhanSymbol: p.dhan_symbol, lot: p.lot_size,
-          peakGain: prev?.id === p.id ? prev.peakGain : 0, armed: prev?.id === p.id ? prev.armed : false,
-          entryUnderlying: prev?.id === p.id ? prev.entryUnderlying : st.spot,
-        };
+        seen.add(p.id);
+        const prev = positions.get(p.id);
+        positions.set(p.id, {
+          id: p.id, symbol: p.underlying, type: p.option_type, source: p.source || 'manual',
+          securityId: p.security_id, segment: p.segment, dhanSymbol: p.dhan_symbol, strike: p.strike, lot: p.lot_size,
+          avg: p.avg_price, qty: p.qty,
+          peakGain: prev ? prev.peakGain : 0, armed: prev ? prev.armed : false,
+        });
         feed.ensure(`OPT:${p.security_id}`, { segment: p.segment, securityId: p.security_id, mode: 'full' });
       }
-      // Clear slots whose position is no longer open (chased, or user squared off).
-      for (const sym of SYMBOLS) for (const t of ['CE', 'PE']) {
-        const cur = state[sym].pos[t];
-        if (cur && heldIds[sym]?.[t] !== cur.id) state[sym].pos[t] = null;
-      }
+      for (const id of [...positions.keys()]) if (!seen.has(id)) positions.delete(id); // closed/chased elsewhere
     } catch (e) { log('auto resync:', e.message); }
   }
 
-  // Open ONE auto position per side: 1 CE and/or 1 PE per symbol (never a second of the same side).
+  // Auto opens at most ONE CE and ONE PE per symbol; manual rebuys are separate and not limited here.
   async function tryOpen(sym, type) {
     const st = state[sym];
-    if (st.busy || st.pos[type] || openCount >= MAX_OPEN || !st.atm) return;
+    if (st.busy || positions.size >= MAX_OPEN || !st.atm || hasAutoSide(sym, type)) return;
     const leg = type === 'CE' ? st.atm.ce : st.atm.pe;
     if (!leg) return;
     const ask = bestAsk(optDepth.get(String(leg.securityId)));
@@ -118,24 +113,22 @@ export function startStrategy({ feed, backend, secret, log }) {
     st.busy = true;
     try {
       const r = await api('/api/auto/trade', { action: 'open', stage: 'buy', security_id: leg.securityId, segment: leg.segment, underlying: sym, strike: st.atm.strike, option_type: type, expiry: st.chain.expiry, dhan_symbol: leg.dhanSymbol, lot_size: st.atm.lot || 1, price: ask, entry_reason: type === 'CE' ? 'STRONG BUY' : 'STRONG SELL', underlying_price: st.spot });
-      openCount++;
-      st.pos[type] = { id: r.position.id, symbol: sym, securityId: leg.securityId, type, avg: r.position.avg_price, qty: r.position.qty, legs: 1, strike: st.atm.strike, segment: leg.segment, dhanSymbol: leg.dhanSymbol, lot: st.atm.lot || 1, peakGain: 0, armed: false, entryUnderlying: st.spot };
+      positions.set(r.position.id, { id: r.position.id, symbol: sym, type, source: 'auto', securityId: leg.securityId, segment: leg.segment, dhanSymbol: leg.dhanSymbol, strike: st.atm.strike, lot: st.atm.lot || 1, avg: r.position.avg_price, qty: r.position.qty, peakGain: 0, armed: false });
       feed.ensure(`OPT:${leg.securityId}`, { segment: leg.segment, securityId: leg.securityId, mode: 'full' });
       log(`AUTO OPEN ${type} ${leg.dhanSymbol} @ ${ask} (${sym})`);
     } catch (e) { log('auto open:', e.message); } finally { st.busy = false; }
   }
 
-  // Square off a position at the live bid (used by the take-profit chase only).
+  // Square off a position at the live bid (take-profit chase). Works for any open position by id.
   async function closeAt(pos, reason) {
     const st = state[pos.symbol];
-    if (st.busy || st.pos[pos.type]?.id !== pos.id) return false;
+    if (st.busy || !positions.has(pos.id)) return false;
     const bid = bestBid(optDepth.get(String(pos.securityId)));
     if (bid == null) return false;
     st.busy = true;
     try {
       await api('/api/auto/trade', { action: 'close', id: pos.id, price: bid, reason, underlying_price: st.spot });
-      openCount = Math.max(0, openCount - 1);
-      st.pos[pos.type] = null;
+      positions.delete(pos.id);
       log(`AUTO CLOSE(${reason}) ${pos.dhanSymbol} @ ${bid} (${((bid - pos.avg) * pos.qty).toFixed(0)}) ${pos.symbol}`);
       return true;
     } catch (e) { log('auto close:', e.message); return false; } finally { st.busy = false; }
@@ -181,19 +174,12 @@ export function startStrategy({ feed, backend, secret, log }) {
     if (!m) return;
     const sid = m[1];
     optDepth.set(sid, d);
-    for (const sym of SYMBOLS) {
-      const st = state[sym];
-      if (!st) continue; // bootstrap may still be populating state
-      for (const t of ['CE', 'PE']) {
-        const pos = st.pos[t];
-        if (pos && String(pos.securityId) === sid) manageTp(pos);
-      }
-    }
+    for (const pos of positions.values()) if (String(pos.securityId) === sid) manageTp(pos);
   }
 
   async function bootstrap() {
     for (const sym of SYMBOLS) {
-      state[sym] = { bars: [], spot: null, chain: null, atm: null, p1: 0, p5: 0, prevCombined: 'neutral', pos: { CE: null, PE: null }, busy: false };
+      state[sym] = { bars: [], spot: null, chain: null, atm: null, p1: 0, p5: 0, prevCombined: 'neutral', busy: false };
       try { const seed = await api(`/api/auto/seed/${encodeURIComponent(sym)}`); state[sym].bars = seed.bars.map((b) => ({ ts_epoch: b.ts, open: b.open, high: b.high, low: b.low, close: b.close })); } catch (e) { log('auto seed', sym, e.message); }
       try { state[sym].chain = await api(`/api/auto/chain/${encodeURIComponent(sym)}`); } catch (e) { log('auto chain', sym, e.message); }
       feed.ensure(sym, { mode: 'ticker' });

@@ -63,6 +63,37 @@ class PaperService
         return $this->shape(DB::table('paper_positions')->where('id', $id)->first());
     }
 
+    /** Open a brand-new position for this contract (a fresh Buy) — never merges into an existing
+     *  open position. Used by the "Rebuy" action to add a separate line item. */
+    public function openFresh(int $userId, array $leg, float $price, string $source = 'manual', array $meta = []): array
+    {
+        $qty = (int) $leg['lot_size'];
+        $fill = ['stage' => 'buy', 'price' => round($price, 2), 'qty' => $qty, 'at' => now()->toIso8601String()];
+        $id = DB::table('paper_positions')->insertGetId([
+            'user_id' => $userId,
+            'underlying' => $leg['underlying'],
+            'strike' => $leg['strike'],
+            'option_type' => $leg['option_type'],
+            'expiry' => $leg['expiry'] ?? null,
+            'security_id' => $leg['security_id'],
+            'segment' => $leg['segment'],
+            'dhan_symbol' => $leg['dhan_symbol'] ?? null,
+            'lot_size' => $qty,
+            'qty' => $qty,
+            'avg_price' => $fill['price'],
+            'fills' => json_encode([$fill]),
+            'status' => 'open',
+            'source' => $source,
+            'entry_reason' => $meta['entry_reason'] ?? 'Rebuy',
+            'entry_underlying' => $meta['entry_underlying'] ?? null,
+            'opened_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        AuditLog::record('paper_rebuy', $userId, ['symbol' => $leg['dhan_symbol'] ?? $leg['security_id'], 'price' => $fill['price'], 'source' => $source]);
+        return $this->shape(DB::table('paper_positions')->where('id', $id)->first());
+    }
+
     /** Square off an open position at the given (bid) price, recording why + the base price. */
     public function squareOff(int $userId, int $id, float $price, array $meta = []): array
     {

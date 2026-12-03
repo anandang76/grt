@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Loading } from '../components/ui';
 import { useOptionFeed } from '../hooks/useOptionFeed';
 import { optKey } from '../lib/options';
-import { bestAsk, bestBid, buyLeg, getAutoStatus, getPositions, squareOff } from '../lib/paper';
+import { bestAsk, bestBid, buyLeg, getAutoStatus, getPositions, rebuyPosition, squareOff } from '../lib/paper';
 import { fmtPrice } from '../lib/format';
 
 const exchOf = (seg) => (seg === 'BSE_FNO' ? 'BSE' : seg === 'MCX_COMM' ? 'MCX' : 'NSE');
@@ -67,15 +67,16 @@ export default function Positions() {
   const ltpOf = (p) => ticks[optKey(p.security_id)]?.ltp ?? depth[optKey(p.security_id)]?.ltp ?? null;
   const askOf = (p) => bestAsk(depth[optKey(p.security_id)]);
 
+  // Rebuy = open a NEW separate position (never averages the existing one); it then closes with the
+  // same chase logic. Used from both the open and closed tables. Immediate, no confirm.
   const rebuy = async (p) => {
     const ask = askOf(p) ?? ltpOf(p);
-    if (ask == null) { window.alert('No live price yet — wait for the depth to stream.'); return; }
-    if (!window.confirm(`Rebuy ${p.dhan_symbol} — buy ${p.qty || p.lot_size} @ ${fmtPrice(ask)} (ask)?`)) return;
+    if (ask == null || busyId) return;
     setBusyId(`r${p.id}`);
     try {
-      await buyLeg({ stage: 'buy', security_id: p.security_id, segment: p.segment, underlying: p.underlying, strike: p.strike, option_type: p.option_type, expiry: p.expiry, dhan_symbol: p.dhan_symbol, lot_size: p.lot_size || p.qty || 1, price: ask });
-      await load();
+      await rebuyPosition({ security_id: p.security_id, segment: p.segment, underlying: p.underlying, strike: p.strike, option_type: p.option_type, expiry: p.expiry, dhan_symbol: p.dhan_symbol, lot_size: p.lot_size || p.qty || 1, price: ask });
     } catch { /* ignore */ }
+    await load();
     setBusyId(null);
   };
 
@@ -184,6 +185,7 @@ export default function Positions() {
                     <td className={`num ${pnlClass(l.ltpPnl)}`}>{signed(l.ltpPnl)}</td>
                     <td className={`num ${pnlClass(l.sellPnl)}`}>{signed(l.sellPnl)}</td>
                     <td className="acts">
+                      <button type="button" className="btn btn-xs btn-line" disabled={ask == null || busyId === `r${p.id}`} onClick={() => rebuy(p)} title="Buy this strike again as a NEW separate position (not an average)">{busyId === `r${p.id}` ? '…' : `Rebuy @ ${ask != null ? fmtPrice(ask) : '—'}`}</button>
                       {canAvg && <button type="button" className="btn btn-xs btn-avg" disabled={busyId === `a${p.id}`} onClick={() => avgBuy(p, stage, ask)} title={`Down ${fmtPrice(drop)} — average buy ${stage.toUpperCase()} at the ask`}>{busyId === `a${p.id}` ? '…' : `Average @ ${fmtPrice(ask)}`}</button>}
                       <button type="button" className={`btn btn-xs btn-danger${l.sellPnl != null && l.sellPnl < 0 ? ' pos-cut' : ''}`} disabled={busyId === p.id} onClick={() => square(p)}>{busyId === p.id ? '…' : l.sellPnl != null && l.sellPnl < 0 ? 'Square off now' : 'Square off'}</button>
                     </td>
