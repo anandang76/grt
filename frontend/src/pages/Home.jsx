@@ -214,6 +214,13 @@ export default function Home() {
   const status = activeItem && marketOpen(activeItem.kind) ? 'live' : 'offline';
   const select = (sym) => setParams((p) => { p.set('s', sym); return p; }, { replace: true });
 
+  // Tab title follows the selected symbol (e.g. "EICHERMOT · GR Trading").
+  useEffect(() => {
+    const prev = document.title;
+    document.title = active ? `${active} · GR Trading` : 'GR Trading';
+    return () => { document.title = prev; };
+  }, [active]);
+
   if (wl === null) return <Loading />;
 
   return (
