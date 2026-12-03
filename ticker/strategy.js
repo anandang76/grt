@@ -194,9 +194,13 @@ export function startStrategy({ feed, backend, secret, log }) {
     if (!m) return;
     const sid = m[1];
     optDepth.set(sid, d);
-    for (const sym of SYMBOLS) for (const t of ['CE', 'PE']) {
-      const pos = state[sym].pos[t];
-      if (pos && String(pos.securityId) === sid) manageTp(pos);
+    for (const sym of SYMBOLS) {
+      const st = state[sym];
+      if (!st) continue; // bootstrap may still be populating state
+      for (const t of ['CE', 'PE']) {
+        const pos = st.pos[t];
+        if (pos && String(pos.securityId) === sid) manageTp(pos);
+      }
     }
   }
 
