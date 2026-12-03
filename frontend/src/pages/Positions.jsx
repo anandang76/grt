@@ -88,13 +88,15 @@ export default function Positions() {
     };
   };
 
+  // Square off immediately at the live bid — no confirm dialog. Always reload so the row moves
+  // to Closed (even if it was just auto-closed) and the view reflects reality.
   const square = async (p) => {
     const { sell, ltp } = liveOf(p);
     const price = sell ?? ltp;
-    if (price == null) { window.alert('No live price yet — wait for the depth to stream.'); return; }
-    if (!window.confirm(`Square off ${p.dhan_symbol} — sell ${p.qty} @ ${fmtPrice(price)} (bid)?`)) return;
+    if (price == null || busyId === p.id) return;
     setBusyId(p.id);
-    try { await squareOff(p.id, price); await load(); } catch { /* ignore */ }
+    try { await squareOff(p.id, price); } catch { /* may already be closed */ }
+    await load();
     setBusyId(null);
   };
 
