@@ -158,8 +158,8 @@ export default function Positions() {
         <div className="pos-scroll">
           <table className="pos-table fixed">
             <colgroup>
-              <col style={{ width: '120px' }} /><col /><col style={{ width: '150px' }} /><col style={{ width: '60px' }} /><col style={{ width: '92px' }} />
-              <col style={{ width: '92px' }} /><col style={{ width: '100px' }} /><col style={{ width: '112px' }} /><col style={{ width: '120px' }} /><col style={{ width: '116px' }} />
+              <col style={{ width: '116px' }} /><col /><col style={{ width: '120px' }} /><col style={{ width: '54px' }} /><col style={{ width: '86px' }} />
+              <col style={{ width: '86px' }} /><col style={{ width: '94px' }} /><col style={{ width: '106px' }} /><col style={{ width: '112px' }} /><col style={{ width: '132px' }} />
             </colgroup>
             <thead>
               <tr>

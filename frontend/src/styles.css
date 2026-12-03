@@ -489,8 +489,9 @@ main.bare-main{padding-top:0;padding-bottom:6px;min-height:100vh}
 .pos-table td.sym{display:flex;align-items:center;gap:7px;white-space:normal}
 .pos-table td.sym b{font-weight:600}
 .pos-table td.sell-px{color:var(--pri)}
-.pos-table td.acts{text-align:right;white-space:nowrap}
-.pos-table td.acts .btn{margin-left:6px}
+.pos-table td.acts{text-align:right;white-space:normal}
+.pos-table td.acts .btn{display:block;width:100%;margin:4px 0 0}
+.pos-table td.acts .btn:first-child{margin-top:0}
 .pos-table tfoot .pos-tot td,.pos-table .pos-tot td{font-weight:700;border-top:2px solid var(--line);background:var(--bg)}
 .pos-fills-row td{background:var(--bg);white-space:normal}
 .pos-fills{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:12px}
