@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AutoController;
+use App\Http\Controllers\BacktestController;
 use App\Http\Controllers\BrokerController;
 use App\Http\Controllers\CandlesController;
 use App\Http\Controllers\OptionsController;
@@ -87,6 +88,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::post('/paper/positions/rebuy', [PaperController::class, 'rebuy']);
     Route::post('/paper/positions/{id}/squareoff', [PaperController::class, 'squareOff']);
     Route::get('/auto/status', [AutoController::class, 'status']);
+    Route::post('/backtest/run', [BacktestController::class, 'run']);
 
     // Shared Dhan API credentials — any logged-in user may view and update.
     // Client ID is set once; the access token is re-entered daily — updated separately.

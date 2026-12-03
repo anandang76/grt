@@ -147,6 +147,7 @@ function SidebarNav() {
           {isAdmin(user) && <NavLink to="/admin" onClick={close}>Admin panel</NavLink>}
           <NavLink to="/watchlist" onClick={close}>Configure watchlist</NavLink>
           <NavLink to="/positions" onClick={close}>Paper positions</NavLink>
+          <NavLink to="/history_checker" onClick={close}>History checker</NavLink>
           <NavLink to="/broker" onClick={close}>Dhan API token</NavLink>
           <NavLink to="/profile" onClick={close}>Profile &amp; password</NavLink>
           <button type="button" onClick={doLogout}>Log out</button>

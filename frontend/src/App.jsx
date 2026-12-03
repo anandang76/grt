@@ -15,6 +15,7 @@ const Home = lazy(() => import('./pages/Home'));
 const Watchlist = lazy(() => import('./pages/Watchlist'));
 const Broker = lazy(() => import('./pages/Broker'));
 const Positions = lazy(() => import('./pages/Positions'));
+const HistoryChecker = lazy(() => import('./pages/HistoryChecker'));
 const Profile = lazy(() => import('./pages/Profile'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const AdminLayout = lazy(() => import('./pages/admin/AdminLayout'));
@@ -65,6 +66,7 @@ export default function App() {
           <Route element={<RequireAuth />}>
             <Route path="watchlist" element={<Watchlist />} />
             <Route path="positions" element={<Positions />} />
+            <Route path="history_checker" element={<HistoryChecker />} />
           </Route>
         </Route>
 

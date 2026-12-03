@@ -528,3 +528,22 @@ main.bare-main{padding-top:0;padding-bottom:6px;min-height:100vh}
 /* ---- Averaging prompt on positions ---- */
 .btn-avg{background:var(--warn);color:#fff;border-color:var(--warn);font-weight:700;animation:pos-avg-pulse 1.5s ease-in-out infinite}
 @keyframes pos-avg-pulse{0%,100%{box-shadow:0 0 0 0 rgba(163,95,0,0)}50%{box-shadow:0 0 0 3px rgba(163,95,0,.28)}}
+
+/* ---- History checker ---- */
+.bt-controls{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin:12px 0}
+.bt-controls label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:600}
+.bt-controls select,.bt-controls input[type=date]{height:36px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit}
+.bt-radio span{display:flex;gap:12px}
+.bt-radio span label{flex-direction:row;align-items:center;gap:5px;color:var(--text);font-weight:500;cursor:pointer}
+.bt-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 14px}
+.bt-summary>div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.bt-summary span{font-size:11px}.bt-summary b{font-size:18px;font-variant-numeric:tabular-nums}
+.bt-day{border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px;overflow:hidden}
+.bt-day-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;background:var(--bg);font-size:13px}
+.bt-day-pnl{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums}
+.bt-tag{font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px}
+.bt-buy{color:#fff;background:var(--ok)}
+.bt-sell{color:#fff;background:var(--err)}
+.bt-avg{color:var(--warn);background:var(--warn-soft)}
+.bt-close{color:var(--muted);background:var(--card);border:1px solid var(--line)}
+@media(max-width:620px){.bt-summary{grid-template-columns:1fr}}
