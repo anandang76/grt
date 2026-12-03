@@ -9,9 +9,17 @@
 //             (Avg1/Avg2, max 3 legs). No automatic stop-loss — the user cuts losers by hand.
 import { computeUTBot } from './utbot.js';
 
+// Per-symbol scalp params (₹ on the option premium), scaled to each stock's price. Starting
+// defaults — tune during the dry run. armTarget: arm the chase here; giveback: close on this
+// pullback from the peak; hardCap: book here no matter what; adversePts: underlying move that
+// triggers an averaging leg (while the 5m still supports the side).
 const CFG = {
-  LUPIN: { armTarget: 3, giveback: 0.5, hardCap: 7, adversePts: 20 },
-  'M&M': { armTarget: 10, giveback: 1.5, hardCap: 22, adversePts: 20 },
+  EICHERMOT: { armTarget: 8, giveback: 1.5, hardCap: 18, adversePts: 40 },   // ~8170
+  'M&M': { armTarget: 10, giveback: 1.5, hardCap: 22, adversePts: 20 },       // ~3490
+  LUPIN: { armTarget: 3, giveback: 0.5, hardCap: 7, adversePts: 20 },         // ~1975
+  TATASTEEL: { armTarget: 1, giveback: 0.3, hardCap: 3, adversePts: 4 },      // ~163
+  CANBK: { armTarget: 1, giveback: 0.3, hardCap: 3, adversePts: 3 },          // ~134
+  TMPV: { armTarget: 1.5, giveback: 0.4, hardCap: 4, adversePts: 6 },         // ~259
 };
 const SYMBOLS = Object.keys(CFG);
 const MAX_OPEN = 4;

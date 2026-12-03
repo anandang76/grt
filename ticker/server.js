@@ -90,7 +90,7 @@ log(`feed "${FEED}" ready`);
 if (process.env.AUTO_TRADE === 'on' && FEED === 'dhan') {
   const { startStrategy } = await import('./strategy.js');
   strategy = startStrategy({ feed, backend: process.env.BACKEND_URL || 'http://127.0.0.1:8000', secret: SECRET, log });
-  log('auto-trader ENABLED (LUPIN, M&M)');
+  log('auto-trader ENABLED');
 }
 
 // Normalise a sub/unsub message into [{ key, segment?, securityId?, mode }].
