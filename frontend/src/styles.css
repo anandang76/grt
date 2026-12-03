@@ -187,7 +187,8 @@ footer{border-top:1px solid var(--line);background:var(--card);padding:16px 0 ca
 .chart-card{padding:8px}
 .chartWrap{position:relative;width:100%}
 .chartCanvas{position:absolute;inset:0}
-.chartLegend{position:absolute;top:8px;left:10px;z-index:3;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums;pointer-events:none;color:var(--muted)}
+.chart-top{position:absolute;top:6px;left:10px;right:44px;z-index:3;display:flex;align-items:center;gap:10px;flex-wrap:wrap;pointer-events:none}
+.chartLegend{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
 .chartLegend b{color:var(--text)}
 .chartLegend>b:first-child{font-size:12px;margin-right:4px}
 
@@ -227,8 +228,8 @@ footer{border-top:1px solid var(--line);background:var(--card);padding:16px 0 ca
 .live-live{background:var(--ok);box-shadow:0 0 0 3px var(--ok-soft)}
 .live-connecting{background:var(--warn)}
 .live-offline{background:var(--err)}
-.chartZoom{position:absolute;right:10px;bottom:8px;z-index:3;display:flex;gap:1px;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.1)}
-.chartZoom button{height:28px;min-width:34px;padding:0 6px;border:0;background:var(--card);color:var(--text);font-size:17px;line-height:1;cursor:pointer}
+.chartZoom{pointer-events:auto;display:flex;gap:1px;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+.chartZoom button{height:24px;min-width:30px;padding:0 6px;border:0;background:var(--card);color:var(--text);font-size:16px;line-height:1;cursor:pointer}
 .chartZoom-reset{font-size:12px!important;font-weight:600}
 .chartZoom button:hover{background:var(--bg);color:var(--pri)}
 .chartZoom button+button{border-left:1px solid var(--line)}

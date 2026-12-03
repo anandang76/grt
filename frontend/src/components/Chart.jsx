@@ -176,7 +176,16 @@ export default function Chart({ bars, height = 420, label = '', tag = '', expand
   // The container is always rendered so the chart can attach once data loads (sync or async).
   return (
     <div className="chartWrap" style={{ height }}>
-      <div className="chartLegend" ref={legendRef} />
+      <div className="chart-top">
+        <div className="chartLegend" ref={legendRef} />
+        {bars.length > 0 && (
+          <div className="chartZoom">
+            <button type="button" onClick={() => zoom(1 / 1.3)} aria-label="Zoom out">−</button>
+            <button type="button" className="chartZoom-reset" onClick={reset} title="Reset view (last ~90 candles)">Reset</button>
+            <button type="button" onClick={() => zoom(1.3)} aria-label="Zoom in">+</button>
+          </div>
+        )}
+      </div>
       <div className="chart-ctl">
         {tag && bars.length > 0 && <span className="demo-tag">{tag}</span>}
         {onToggleExpand && (
@@ -191,13 +200,6 @@ export default function Chart({ bars, height = 420, label = '', tag = '', expand
       </div>
       <div className="chartCanvas" ref={elRef} />
       {bars.length === 0 && <div className="chart-empty">No stored data yet — pull it in Admin → History data.</div>}
-      {bars.length > 0 && (
-        <div className="chartZoom">
-          <button type="button" onClick={() => zoom(1 / 1.3)} aria-label="Zoom out">−</button>
-          <button type="button" className="chartZoom-reset" onClick={reset} title="Reset view (last ~90 candles)">Reset</button>
-          <button type="button" onClick={() => zoom(1.3)} aria-label="Zoom in">+</button>
-        </div>
-      )}
     </div>
   );
 }
