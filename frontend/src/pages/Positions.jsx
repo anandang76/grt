@@ -132,12 +132,12 @@ export default function Positions() {
         <div className="pos-scroll">
           <table className="pos-table fixed">
             <colgroup>
-              <col style={{ width: '120px' }} /><col /><col style={{ width: '66px' }} /><col style={{ width: '96px' }} />
-              <col style={{ width: '96px' }} /><col style={{ width: '104px' }} /><col style={{ width: '116px' }} /><col style={{ width: '124px' }} /><col style={{ width: '116px' }} />
+              <col style={{ width: '120px' }} /><col /><col style={{ width: '150px' }} /><col style={{ width: '60px' }} /><col style={{ width: '92px' }} />
+              <col style={{ width: '92px' }} /><col style={{ width: '100px' }} /><col style={{ width: '112px' }} /><col style={{ width: '120px' }} /><col style={{ width: '116px' }} />
             </colgroup>
             <thead>
               <tr>
-                <th>Trade time</th><th>Symbol</th><th className="num">Qty</th><th className="num">Buy price</th>
+                <th>Trade time</th><th>Symbol</th><th>Buy reason</th><th className="num">Qty</th><th className="num">Buy price</th>
                 <th className="num">LTP</th><th className="num">Sell (bid)</th>
                 <th className="num">LTP P&amp;L</th><th className="num">Sell (bid) P&amp;L</th><th className="acts"></th>
               </tr>
@@ -148,6 +148,7 @@ export default function Positions() {
                   <tr className={l.sellPnl != null && l.sellPnl < 0 ? 'pos-loss' : ''}>
                     <td className="when">{fmtWhen(p.opened_at)}</td>
                     <td className="sym pos-exp" onClick={() => setDetailId(detailId === p.id ? null : p.id)} title="Show entry reason / base price"><span className="exp-caret">{detailId === p.id ? '▾' : '▸'}</span><b>{p.dhan_symbol || `${p.underlying} ${p.strike} ${p.option_type}`}</b>{p.source === 'auto' && <span className="auto-tag">AUTO</span>}<span className={`exch exch-${exchOf(p.segment).toLowerCase()}`}>{exchOf(p.segment)}</span></td>
+                    <td className="reason">{p.entry_reason || '—'}{p.entry_underlying != null && <span className="muted"> · {fmtPrice(p.entry_underlying)}</span>}</td>
                     <td className="num">{p.qty}</td>
                     <td className="num">{fmtPrice(p.avg_price)}</td>
                     <td className="num">{l.ltp != null ? fmtPrice(l.ltp) : '—'}</td>
@@ -156,13 +157,13 @@ export default function Positions() {
                     <td className={`num ${pnlClass(l.sellPnl)}`}>{signed(l.sellPnl)}</td>
                     <td className="acts"><button type="button" className={`btn btn-xs btn-danger${l.sellPnl != null && l.sellPnl < 0 ? ' pos-cut' : ''}`} disabled={busyId === p.id} onClick={() => square(p)}>{busyId === p.id ? '…' : l.sellPnl != null && l.sellPnl < 0 ? 'Square off now' : 'Square off'}</button></td>
                   </tr>
-                  {detailId === p.id && <PosDetail p={p} cols={9} />}
+                  {detailId === p.id && <PosDetail p={p} cols={10} />}
                 </Fragment>
               ))}
             </tbody>
             <tfoot>
               <tr className="pos-tot">
-                <td colSpan={6}>Total</td>
+                <td colSpan={7}>Total</td>
                 <td className={`num ${pnlClass(totLtp)}`}>{signed(totLtp)}</td>
                 <td className={`num ${pnlClass(totSell)}`}>{signed(totSell)}</td>
                 <td></td>

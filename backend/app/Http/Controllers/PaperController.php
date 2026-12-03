@@ -39,9 +39,10 @@ class PaperController extends Controller
             'lot_size' => 'required|integer|min:1|max:100000',
             'price' => 'required|numeric|min:0.01|max:1000000',
             'underlying_price' => 'nullable|numeric',
+            'entry_reason' => 'nullable|string|max:60',
         ]);
 
-        $meta = ['entry_reason' => 'Manual buy', 'entry_underlying' => $data['underlying_price'] ?? null];
+        $meta = ['entry_reason' => $data['entry_reason'] ?? 'Manual buy', 'entry_underlying' => $data['underlying_price'] ?? null];
         return ['position' => $this->paper->addFill($r->user()->id, $data, $data['stage'], (float) $data['price'], 'manual', $meta)];
     }
 
