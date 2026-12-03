@@ -22,7 +22,7 @@ const CFG = {
   TMPV: { armTarget: 1.5, giveback: 0.4, hardCap: 4, adversePts: 6 },         // ~259
 };
 const SYMBOLS = Object.keys(CFG);
-const MAX_OPEN = 4;
+const MAX_OPEN = 20;
 const RUPEE_PROFIT_CHASE = 1000; // once a position's ₹ profit crosses this, arm + tighten the exit
 const RUPEE_PROFIT_HARD = 1200;  // book the position no matter what
 
