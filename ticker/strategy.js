@@ -9,22 +9,14 @@
 //             (Avg1/Avg2, max 3 legs). No automatic stop-loss — the user cuts losers by hand.
 import { computeUTBot } from './utbot.js';
 
-// Per-symbol scalp params (₹ on the option premium), scaled to each stock's price. Starting
-// defaults — tune during the dry run. armTarget: arm the chase here; giveback: close on this
-// pullback from the peak; hardCap: book here no matter what; adversePts: underlying move that
-// triggers an averaging leg (while the 5m still supports the side).
-const CFG = {
-  EICHERMOT: { armTarget: 8, giveback: 1.5, hardCap: 18, adversePts: 40 },   // ~8170
-  'M&M': { armTarget: 10, giveback: 1.5, hardCap: 22, adversePts: 20 },       // ~3490
-  LUPIN: { armTarget: 3, giveback: 0.5, hardCap: 7, adversePts: 20 },         // ~1975
-  TATASTEEL: { armTarget: 1, giveback: 0.3, hardCap: 3, adversePts: 4 },      // ~163
-  CANBK: { armTarget: 1, giveback: 0.3, hardCap: 3, adversePts: 3 },          // ~134
-  TMPV: { armTarget: 1.5, giveback: 0.4, hardCap: 4, adversePts: 6 },         // ~259
-};
-const SYMBOLS = Object.keys(CFG);
+// Symbols the engine auto-trades (all paper).
+const SYMBOLS = ['EICHERMOT', 'M&M', 'LUPIN', 'TATASTEEL', 'CANBK', 'TMPV'];
 const MAX_OPEN = 20;
-const RUPEE_PROFIT_CHASE = 1000; // once a position's ₹ profit crosses this, arm + tighten the exit
-const RUPEE_PROFIT_HARD = 1200;  // book the position no matter what
+// Take-profit is driven purely by total ₹ P&L (on the executable bid): arm the chase at RUPEE_ARM,
+// let it run as high as possible, and close when it gives back RUPEE_TRAIL from the peak — never
+// locking below RUPEE_ARM. No per-unit premium target, no hard cap.
+const RUPEE_ARM = 800;
+const RUPEE_TRAIL = 300;
 
 const istMinutes = () => {
   const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
@@ -154,19 +146,14 @@ export function startStrategy({ feed, backend, secret, log }) {
     if (st.busy) return;
     const bid = bestBid(optDepth.get(String(pos.securityId)));
     if (bid == null) return;
-    const cfg = CFG[pos.symbol];
-    const gain = bid - pos.avg;
-    const rupee = gain * pos.qty;
-    const bigProfit = rupee >= RUPEE_PROFIT_CHASE;
-    if (gain >= cfg.armTarget || bigProfit) pos.armed = true;
+    const rupee = (bid - pos.avg) * pos.qty;   // total ₹ P&L on the executable bid
+    if (rupee >= RUPEE_ARM) pos.armed = true;
     if (!pos.armed) return;
-    pos.peakGain = Math.max(pos.peakGain, gain);
-    // In big ₹ profit, tighten the trail and exit as quickly as possible.
-    const give = bigProfit ? Math.max(0.1, cfg.giveback * 0.4) : cfg.giveback;
-    const hit = gain >= cfg.hardCap || rupee >= RUPEE_PROFIT_HARD || gain <= pos.peakGain - give;
-    if (!hit) return;
-    const reason = rupee >= RUPEE_PROFIT_HARD ? 'Profit ₹ cap' : gain >= cfg.hardCap ? 'Hard target' : 'Chase trail';
-    await closeAt(pos, reason);
+    pos.peakGain = Math.max(pos.peakGain, rupee); // peak ₹ P&L
+    const trailStop = Math.max(pos.peakGain - RUPEE_TRAIL, RUPEE_ARM);
+    if (rupee < pos.peakGain && rupee <= trailStop) {
+      await closeAt(pos, `Chase close ₹${rupee.toFixed(0)} (peak ₹${pos.peakGain.toFixed(0)})`);
+    }
   }
 
   function onTick(tick) {
@@ -217,7 +204,7 @@ export function startStrategy({ feed, backend, secret, log }) {
     log(`auto-trader ready: ${SYMBOLS.join(', ')} (max ${MAX_OPEN} open)`);
   }
 
-  const heartbeat = () => api('/api/auto/heartbeat', { symbols: SYMBOLS, max_open: MAX_OPEN, params: CFG }).catch(() => {});
+  const heartbeat = () => api('/api/auto/heartbeat', { symbols: SYMBOLS, max_open: MAX_OPEN, params: { RUPEE_ARM, RUPEE_TRAIL } }).catch(() => {});
 
   bootstrap().then(heartbeat);
   const t1 = setInterval(subscribeAtm, 30_000);   // follow spot to the current ATM strike
