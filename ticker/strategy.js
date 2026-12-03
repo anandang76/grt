@@ -207,9 +207,12 @@ export function startStrategy({ feed, backend, secret, log }) {
     log(`auto-trader ready: ${SYMBOLS.join(', ')} (max ${MAX_OPEN} open)`);
   }
 
-  bootstrap();
+  const heartbeat = () => api('/api/auto/heartbeat', { symbols: SYMBOLS, max_open: MAX_OPEN, params: CFG }).catch(() => {});
+
+  bootstrap().then(heartbeat);
   const t1 = setInterval(subscribeAtm, 30_000);   // follow spot to the current ATM strike
   const t2 = setInterval(resync, 20_000);          // pick up manual square-offs + stay consistent
+  const t3 = setInterval(heartbeat, 15_000);       // tell the UI we're alive
 
-  return { onTick, onDepth, stop() { clearInterval(t1); clearInterval(t2); } };
+  return { onTick, onDepth, stop() { clearInterval(t1); clearInterval(t2); clearInterval(t3); } };
 }

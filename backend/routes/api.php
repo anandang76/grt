@@ -45,6 +45,7 @@ Route::controller(AutoController::class)->prefix('auto')->group(function () {
     Route::get('/seed/{symbol}', 'seed')->where('symbol', '.*');
     Route::get('/positions', 'positions');
     Route::post('/trade', 'trade');
+    Route::post('/heartbeat', 'heartbeat');
 });
 
 Route::prefix('auth')->name('auth.')->controller(AuthController::class)->group(function () {
@@ -84,6 +85,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('/paper/positions/{id}', [PaperController::class, 'show']);
     Route::post('/paper/positions', [PaperController::class, 'store']);
     Route::post('/paper/positions/{id}/squareoff', [PaperController::class, 'squareOff']);
+    Route::get('/auto/status', [AutoController::class, 'status']);
 
     // Shared Dhan API credentials — any logged-in user may view and update.
     // Client ID is set once; the access token is re-entered daily — updated separately.

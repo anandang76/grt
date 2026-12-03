@@ -1,6 +1,7 @@
 import { api, post } from './api';
 
 export const getPositions = () => api('/paper/positions');
+export const getAutoStatus = () => api('/auto/status');
 export const buyLeg = (payload) => post('/paper/positions', payload);
 export const squareOff = (id, price) => post(`/paper/positions/${id}/squareoff`, { price });
 

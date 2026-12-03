@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Loading } from '../components/ui';
 import { useOptionFeed } from '../hooks/useOptionFeed';
 import { optKey } from '../lib/options';
-import { bestAsk, bestBid, buyLeg, getPositions, squareOff } from '../lib/paper';
+import { bestAsk, bestBid, buyLeg, getAutoStatus, getPositions, squareOff } from '../lib/paper';
 import { fmtPrice } from '../lib/format';
 
 const exchOf = (seg) => (seg === 'BSE_FNO' ? 'BSE' : seg === 'MCX_COMM' ? 'MCX' : 'NSE');
@@ -18,6 +18,15 @@ export default function Positions() {
 
   const load = useCallback(() => getPositions().then(setData).catch(() => setData({ positions: [] })), []);
   useEffect(() => { load(); }, [load]);
+
+  const [auto, setAuto] = useState(null);
+  useEffect(() => {
+    const tick = () => getAutoStatus().then(setAuto).catch(() => setAuto({ running: false }));
+    tick();
+    const id = setInterval(tick, 15000);
+    return () => clearInterval(id);
+  }, []);
+  const autoAgo = auto?.updated_at ? Math.max(0, Math.round((Date.now() - new Date(auto.updated_at).getTime()) / 1000)) : null;
 
   const positions = data?.positions || [];
   const open = positions.filter((p) => p.status === 'open');
@@ -87,6 +96,20 @@ export default function Positions() {
           <Link className="btn btn-sm btn-line" to="/home">Terminal</Link>
         </div>
       </div>
+
+      {auto && (
+        <div className={`auto-status ${auto.running ? 'on' : 'off'}`}>
+          <span className="auto-dot" />
+          <b>Auto-trader {auto.running ? 'running' : 'stopped'}</b>
+          {auto.running ? (
+            <>
+              <span className="muted">· {(auto.symbols || []).join(', ')}</span>
+              <span className="muted">· {auto.open_count} auto open / max {auto.max_open}</span>
+              {autoAgo != null && <span className="muted">· heartbeat {autoAgo}s ago</span>}
+            </>
+          ) : <span className="muted">· start the tick service with AUTO_TRADE=on</span>}
+        </div>
+      )}
 
       {open.length === 0 ? <div className="empty">No open positions. Buy a CE/PE from the option ladder on the terminal.</div> : (
         <div className="pos-scroll">

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\PaperService;
 use App\Support\CandleTable;
@@ -85,6 +86,37 @@ class AutoController extends Controller
         $this->guard($r);
         $open = collect($this->paper->listForUser($this->userId()))->where('status', 'open')->values()->all();
         return ['positions' => $open, 'open_count' => count($open)];
+    }
+
+    /** Engine heartbeat: records that the auto-trader is alive + its current config. */
+    public function heartbeat(Request $r): array
+    {
+        $this->guard($r);
+        Setting::put('auto_status', json_encode([
+            'at' => now()->toIso8601String(),
+            'symbols' => $r->input('symbols', []),
+            'max_open' => (int) $r->input('max_open', 0),
+            'params' => $r->input('params', []),
+        ]), 'auto-trader');
+        return ['ok' => true];
+    }
+
+    /** Engine status for the UI (no secret): running if a heartbeat arrived in the last 40s. */
+    public function status(): array
+    {
+        $raw = Setting::get('auto_status')?->value;
+        $s = $raw ? json_decode($raw, true) : null;
+        $at = $s['at'] ?? null;
+        $running = $at ? CarbonImmutable::parse($at)->gt(now()->subSeconds(40)) : false;
+
+        return [
+            'running' => $running,
+            'updated_at' => $at,
+            'symbols' => $s['symbols'] ?? [],
+            'max_open' => $s['max_open'] ?? 0,
+            'params' => $s['params'] ?? [],
+            'open_count' => (int) DB::table('paper_positions')->where('user_id', $this->userId())->where('status', 'open')->where('source', 'auto')->count(),
+        ];
     }
 
     /** Place a paper trade: action = open | average | close. */
