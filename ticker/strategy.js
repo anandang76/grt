@@ -23,6 +23,8 @@ const CFG = {
 };
 const SYMBOLS = Object.keys(CFG);
 const MAX_OPEN = 4;
+const RUPEE_PROFIT_CHASE = 1000; // once a position's ₹ profit crosses this, arm + tighten the exit
+const RUPEE_PROFIT_HARD = 1200;  // book the position no matter what
 
 const istMinutes = () => {
   const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
@@ -146,6 +148,22 @@ export function startStrategy({ feed, backend, secret, log }) {
     } catch (e) { log('auto average:', e.message); } finally { st.busy = false; }
   }
 
+  // Square off a position at the live bid (used by the chase and by signal reversals).
+  async function closeAt(pos, reason) {
+    const st = state[pos.symbol];
+    if (st.busy || st.pos?.id !== pos.id) return false;
+    const bid = bestBid(optDepth.get(String(pos.securityId)));
+    if (bid == null) return false;
+    st.busy = true;
+    try {
+      await api('/api/auto/trade', { action: 'close', id: pos.id, price: bid });
+      openCount = Math.max(0, openCount - 1);
+      st.pos = null;
+      log(`AUTO CLOSE(${reason}) ${pos.dhanSymbol} @ ${bid} (${((bid - pos.avg) * pos.qty).toFixed(0)}) ${pos.symbol}`);
+      return true;
+    } catch (e) { log('auto close:', e.message); return false; } finally { st.busy = false; }
+  }
+
   async function manageTp(pos) {
     const st = state[pos.symbol];
     if (st.busy) return;
@@ -153,19 +171,16 @@ export function startStrategy({ feed, backend, secret, log }) {
     if (bid == null) return;
     const cfg = CFG[pos.symbol];
     const gain = bid - pos.avg;
-    if (gain >= cfg.armTarget) pos.armed = true;
+    const rupee = gain * pos.qty;
+    const bigProfit = rupee >= RUPEE_PROFIT_CHASE;
+    if (gain >= cfg.armTarget || bigProfit) pos.armed = true;
     if (!pos.armed) return;
     pos.peakGain = Math.max(pos.peakGain, gain);
-    const hitCap = gain >= cfg.hardCap;
-    const pulledBack = gain <= pos.peakGain - cfg.giveback;
-    if (!hitCap && !pulledBack) return;
-    st.busy = true;
-    try {
-      await api('/api/auto/trade', { action: 'close', id: pos.id, price: bid });
-      openCount = Math.max(0, openCount - 1);
-      st.pos = null;
-      log(`AUTO CLOSE ${pos.dhanSymbol} @ ${bid} (+${gain.toFixed(2)}, peak +${pos.peakGain.toFixed(2)}) ${pos.symbol}`);
-    } catch (e) { log('auto close:', e.message); } finally { st.busy = false; }
+    // In big ₹ profit, tighten the trail and exit as quickly as possible.
+    const give = bigProfit ? Math.max(0.1, cfg.giveback * 0.4) : cfg.giveback;
+    const hit = gain >= cfg.hardCap || rupee >= RUPEE_PROFIT_HARD || gain <= pos.peakGain - give;
+    if (!hit) return;
+    await closeAt(pos, `+${gain.toFixed(2)}`);
   }
 
   function onTick(tick) {
@@ -177,11 +192,18 @@ export function startStrategy({ feed, backend, secret, log }) {
     if (!marketOpen()) return;
     const combined = st.p1 > 0 && st.p5 > 0 ? 'strong-buy' : st.p1 < 0 && st.p5 < 0 ? 'strong-sell' : 'neutral';
     if (combined !== st.prevCombined) {
-      if (!st.pos && entryWindowOpen()) {
-        if (combined === 'strong-buy') tryOpen(tick.s, 'CE');
-        else if (combined === 'strong-sell') tryOpen(tick.s, 'PE');
-      }
       st.prevCombined = combined;
+      if (entryWindowOpen() && (combined === 'strong-buy' || combined === 'strong-sell')) {
+        const want = combined === 'strong-buy' ? 'CE' : 'PE';
+        const held = st.pos?.type;
+        if (held === want) { /* already on the right side */ }
+        else if (st.pos) {
+          // Signal reversed: square off the opposite-side option, then enter the new side.
+          closeAt(st.pos, 'reversal').then((ok) => { if (ok) tryOpen(tick.s, want); });
+        } else {
+          tryOpen(tick.s, want);
+        }
+      }
     }
     if (st.pos) maybeAverage(tick.s);
   }
