@@ -179,11 +179,11 @@ export default function Positions() {
           <div className="pos-scroll">
             <table className="pos-table fixed">
               <colgroup>
-                <col style={{ width: '120px' }} /><col /><col style={{ width: '60px' }} /><col style={{ width: '90px' }} />
+                <col style={{ width: '120px' }} /><col /><col style={{ width: '150px' }} /><col style={{ width: '60px' }} /><col style={{ width: '90px' }} />
                 <col style={{ width: '90px' }} /><col style={{ width: '118px' }} /><col style={{ width: '88px' }} /><col style={{ width: '150px' }} /><col style={{ width: '118px' }} /><col style={{ width: '150px' }} />
               </colgroup>
               <thead>
-                <tr><th>Trade time</th><th>Symbol</th><th className="num">Qty</th><th className="num">Buy price</th><th className="num">Exit</th><th className="num">Realized P&amp;L</th><th className="num">LTP</th><th>Exit reason</th><th>Closed</th><th className="acts"></th></tr>
+                <tr><th>Trade time</th><th>Symbol</th><th>Buy reason</th><th className="num">Qty</th><th className="num">Buy price</th><th className="num">Exit</th><th className="num">Realized P&amp;L</th><th className="num">LTP</th><th>Exit reason</th><th>Closed</th><th className="acts"></th></tr>
               </thead>
               <tbody>
                 {closed.map((p) => {
@@ -194,6 +194,7 @@ export default function Positions() {
                       <tr>
                         <td className="when">{fmtWhen(p.opened_at)}</td>
                         <td className="sym pos-exp" onClick={() => setDetailId(detailId === p.id ? null : p.id)} title="Show entry/exit reason / base price"><span className="exp-caret">{detailId === p.id ? '▾' : '▸'}</span><b>{p.dhan_symbol || `${p.underlying} ${p.strike} ${p.option_type}`}</b>{p.source === 'auto' && <span className="auto-tag">AUTO</span>}<span className={`exch exch-${exchOf(p.segment).toLowerCase()}`}>{exchOf(p.segment)}</span></td>
+                        <td className="reason">{p.entry_reason || '—'}{p.entry_underlying != null && <span className="muted"> · {fmtPrice(p.entry_underlying)}</span>}</td>
                         <td className="num">{p.qty}</td>
                         <td className="num">{fmtPrice(p.avg_price)}</td>
                         <td className="num">{fmtPrice(p.exit_price)}</td>
@@ -203,7 +204,7 @@ export default function Positions() {
                         <td className="when">{fmtWhen(p.closed_at)}</td>
                         <td className="acts"><button type="button" className="btn btn-xs btn-line" disabled={ask == null || busyId === `r${p.id}`} onClick={() => rebuy(p)}>{busyId === `r${p.id}` ? '…' : `Rebuy @ ${ask != null ? fmtPrice(ask) : '—'}`}</button></td>
                       </tr>
-                      {detailId === p.id && <PosDetail p={p} cols={10} />}
+                      {detailId === p.id && <PosDetail p={p} cols={11} />}
                     </Fragment>
                   );
                 })}
