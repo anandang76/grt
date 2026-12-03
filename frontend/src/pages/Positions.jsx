@@ -40,6 +40,8 @@ export default function Positions() {
   const load = useCallback(() => getPositions().then(setData).catch(() => setData({ positions: [] })), []);
   useEffect(() => { load(); }, [load]);
 
+  useEffect(() => { const prev = document.title; document.title = 'Positions'; return () => { document.title = prev; }; }, []);
+
   const [detailId, setDetailId] = useState(null);
   const [auto, setAuto] = useState(null);
   useEffect(() => {
