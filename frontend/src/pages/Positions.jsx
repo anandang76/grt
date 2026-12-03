@@ -8,6 +8,8 @@ import { fmtPrice } from '../lib/format';
 
 const exchOf = (seg) => (seg === 'BSE_FNO' ? 'BSE' : seg === 'MCX_COMM' ? 'MCX' : 'NSE');
 const CHARGE_PER_TRADE = 150; // flat brokerage/charges per closed trade (round trip)
+const AVG_SUGGEST = 10;       // suggest an averaging buy once a position is this many ₹ underwater
+const nextStage = (p) => (!(p.stages_done || []).includes('avg1') ? 'avg1' : !(p.stages_done || []).includes('avg2') ? 'avg2' : null);
 const nf = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const signed = (v) => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${nf.format(Math.abs(v))}`);
 const pnlClass = (v) => (v == null ? '' : v >= 0 ? 'pos' : 'neg');
@@ -91,6 +93,17 @@ export default function Positions() {
 
   // Square off immediately at the live bid — no confirm dialog. Always reload so the row moves
   // to Closed (even if it was just auto-closed) and the view reflects reality.
+  // Manual averaging buy (Avg1/Avg2) at the live ask — triggered by the on-page "Average" prompt.
+  const avgBuy = async (p, stage, price) => {
+    if (busyId || !stage || price == null) return;
+    setBusyId(`a${p.id}`);
+    try {
+      await buyLeg({ stage, security_id: p.security_id, segment: p.segment, underlying: p.underlying, strike: p.strike, option_type: p.option_type, expiry: p.expiry, dhan_symbol: p.dhan_symbol, lot_size: p.lot_size, price });
+    } catch { /* ignore */ }
+    await load();
+    setBusyId(null);
+  };
+
   const square = async (p) => {
     const { sell, ltp } = liveOf(p);
     const price = sell ?? ltp;
@@ -153,7 +166,12 @@ export default function Positions() {
               </tr>
             </thead>
             <tbody>
-              {live.map(({ p, l }) => (
+              {live.map(({ p, l }) => {
+                const stage = nextStage(p);
+                const ask = askOf(p);
+                const drop = p.avg_price - (l.sell ?? l.ltp ?? p.avg_price); // ₹ underwater per unit
+                const canAvg = stage && ask != null && drop >= AVG_SUGGEST;
+                return (
                 <Fragment key={p.id}>
                   <tr className={l.sellPnl != null && l.sellPnl < 0 ? 'pos-loss' : ''}>
                     <td className="when">{fmtWhen(p.opened_at)}</td>
@@ -165,11 +183,15 @@ export default function Positions() {
                     <td className="num sell-px">{l.sell != null ? fmtPrice(l.sell) : '—'}</td>
                     <td className={`num ${pnlClass(l.ltpPnl)}`}>{signed(l.ltpPnl)}</td>
                     <td className={`num ${pnlClass(l.sellPnl)}`}>{signed(l.sellPnl)}</td>
-                    <td className="acts"><button type="button" className={`btn btn-xs btn-danger${l.sellPnl != null && l.sellPnl < 0 ? ' pos-cut' : ''}`} disabled={busyId === p.id} onClick={() => square(p)}>{busyId === p.id ? '…' : l.sellPnl != null && l.sellPnl < 0 ? 'Square off now' : 'Square off'}</button></td>
+                    <td className="acts">
+                      {canAvg && <button type="button" className="btn btn-xs btn-avg" disabled={busyId === `a${p.id}`} onClick={() => avgBuy(p, stage, ask)} title={`Down ${fmtPrice(drop)} — average buy ${stage.toUpperCase()} at the ask`}>{busyId === `a${p.id}` ? '…' : `Average @ ${fmtPrice(ask)}`}</button>}
+                      <button type="button" className={`btn btn-xs btn-danger${l.sellPnl != null && l.sellPnl < 0 ? ' pos-cut' : ''}`} disabled={busyId === p.id} onClick={() => square(p)}>{busyId === p.id ? '…' : l.sellPnl != null && l.sellPnl < 0 ? 'Square off now' : 'Square off'}</button>
+                    </td>
                   </tr>
                   {detailId === p.id && <PosDetail p={p} cols={10} />}
                 </Fragment>
-              ))}
+                );
+              })}
             </tbody>
             <tfoot>
               <tr className="pos-tot">

@@ -522,3 +522,7 @@ main.bare-main{padding-top:0;padding-bottom:6px;min-height:100vh}
 .pos-why .k{display:inline-block;min-width:44px;color:var(--muted);font-weight:700}
 
 .pos-tot-extra{text-align:left;font-weight:600;white-space:nowrap}
+
+/* ---- Averaging prompt on positions ---- */
+.btn-avg{background:var(--warn);color:#fff;border-color:var(--warn);font-weight:700;animation:pos-avg-pulse 1.5s ease-in-out infinite}
+@keyframes pos-avg-pulse{0%,100%{box-shadow:0 0 0 0 rgba(163,95,0,0)}50%{box-shadow:0 0 0 3px rgba(163,95,0,.28)}}

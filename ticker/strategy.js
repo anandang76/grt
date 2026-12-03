@@ -92,27 +92,33 @@ export function startStrategy({ feed, backend, secret, log }) {
     try {
       const r = await api('/api/auto/positions');
       openCount = r.open_count;
-      const held = new Set();
+      const heldIds = {}; // underlying -> { CE: id, PE: id }
       for (const p of r.positions) {
         const st = state[p.underlying];
-        held.add(p.underlying);
         if (!st) continue;
-        const prev = st.pos;
-        st.pos = {
-          id: p.id, symbol: p.underlying, securityId: p.security_id, type: p.option_type, avg: p.avg_price,
+        const t = p.option_type; // CE | PE
+        (heldIds[p.underlying] ||= {})[t] = p.id;
+        const prev = st.pos[t];
+        st.pos[t] = {
+          id: p.id, symbol: p.underlying, securityId: p.security_id, type: t, avg: p.avg_price,
           qty: p.qty, legs: p.stages_done.length, strike: p.strike, segment: p.segment, dhanSymbol: p.dhan_symbol, lot: p.lot_size,
           peakGain: prev?.id === p.id ? prev.peakGain : 0, armed: prev?.id === p.id ? prev.armed : false,
           entryUnderlying: prev?.id === p.id ? prev.entryUnderlying : st.spot,
         };
         feed.ensure(`OPT:${p.security_id}`, { segment: p.segment, securityId: p.security_id, mode: 'full' });
       }
-      for (const sym of SYMBOLS) if (!held.has(sym)) state[sym].pos = null; // user may have squared off
+      // Clear slots whose position is no longer open (chased, or user squared off).
+      for (const sym of SYMBOLS) for (const t of ['CE', 'PE']) {
+        const cur = state[sym].pos[t];
+        if (cur && heldIds[sym]?.[t] !== cur.id) state[sym].pos[t] = null;
+      }
     } catch (e) { log('auto resync:', e.message); }
   }
 
+  // Open ONE auto position per side: 1 CE and/or 1 PE per symbol (never a second of the same side).
   async function tryOpen(sym, type) {
     const st = state[sym];
-    if (st.busy || st.pos || openCount >= MAX_OPEN || !st.atm) return;
+    if (st.busy || st.pos[type] || openCount >= MAX_OPEN || !st.atm) return;
     const leg = type === 'CE' ? st.atm.ce : st.atm.pe;
     if (!leg) return;
     const ask = bestAsk(optDepth.get(String(leg.securityId)));
@@ -121,44 +127,23 @@ export function startStrategy({ feed, backend, secret, log }) {
     try {
       const r = await api('/api/auto/trade', { action: 'open', stage: 'buy', security_id: leg.securityId, segment: leg.segment, underlying: sym, strike: st.atm.strike, option_type: type, expiry: st.chain.expiry, dhan_symbol: leg.dhanSymbol, lot_size: st.atm.lot || 1, price: ask, entry_reason: type === 'CE' ? 'STRONG BUY' : 'STRONG SELL', underlying_price: st.spot });
       openCount++;
-      st.pos = { id: r.position.id, symbol: sym, securityId: leg.securityId, type, avg: r.position.avg_price, qty: r.position.qty, legs: 1, strike: st.atm.strike, segment: leg.segment, dhanSymbol: leg.dhanSymbol, lot: st.atm.lot || 1, peakGain: 0, armed: false, entryUnderlying: st.spot };
+      st.pos[type] = { id: r.position.id, symbol: sym, securityId: leg.securityId, type, avg: r.position.avg_price, qty: r.position.qty, legs: 1, strike: st.atm.strike, segment: leg.segment, dhanSymbol: leg.dhanSymbol, lot: st.atm.lot || 1, peakGain: 0, armed: false, entryUnderlying: st.spot };
       feed.ensure(`OPT:${leg.securityId}`, { segment: leg.segment, securityId: leg.securityId, mode: 'full' });
       log(`AUTO OPEN ${type} ${leg.dhanSymbol} @ ${ask} (${sym})`);
     } catch (e) { log('auto open:', e.message); } finally { st.busy = false; }
   }
 
-  async function maybeAverage(sym) {
-    const st = state[sym];
-    const pos = st.pos;
-    if (!pos || st.busy || pos.legs >= 3) return;
-    const cfg = CFG[sym];
-    const supports = pos.type === 'CE' ? st.p5 > 0 : st.p5 < 0; // 5m still on our side
-    const adverse = pos.type === 'CE'
-      ? st.spot <= pos.entryUnderlying - cfg.adversePts * pos.legs
-      : st.spot >= pos.entryUnderlying + cfg.adversePts * pos.legs;
-    if (!adverse || !supports) return;
-    const ask = bestAsk(optDepth.get(String(pos.securityId)));
-    if (ask == null) return;
-    st.busy = true;
-    try {
-      const stage = pos.legs === 1 ? 'avg1' : 'avg2';
-      const r = await api('/api/auto/trade', { action: 'average', stage, security_id: pos.securityId, segment: pos.segment, underlying: sym, strike: pos.strike, option_type: pos.type, expiry: st.chain?.expiry, dhan_symbol: pos.dhanSymbol, lot_size: pos.lot, price: ask });
-      pos.avg = r.position.avg_price; pos.qty = r.position.qty; pos.legs = r.position.stages_done.length; pos.armed = false; pos.peakGain = 0;
-      log(`AUTO ${stage.toUpperCase()} ${pos.dhanSymbol} @ ${ask} -> avg ${pos.avg} (${sym})`);
-    } catch (e) { log('auto average:', e.message); } finally { st.busy = false; }
-  }
-
-  // Square off a position at the live bid (used by the chase and by signal reversals).
+  // Square off a position at the live bid (used by the take-profit chase only).
   async function closeAt(pos, reason) {
     const st = state[pos.symbol];
-    if (st.busy || st.pos?.id !== pos.id) return false;
+    if (st.busy || st.pos[pos.type]?.id !== pos.id) return false;
     const bid = bestBid(optDepth.get(String(pos.securityId)));
     if (bid == null) return false;
     st.busy = true;
     try {
       await api('/api/auto/trade', { action: 'close', id: pos.id, price: bid, reason, underlying_price: st.spot });
       openCount = Math.max(0, openCount - 1);
-      st.pos = null;
+      st.pos[pos.type] = null;
       log(`AUTO CLOSE(${reason}) ${pos.dhanSymbol} @ ${bid} (${((bid - pos.avg) * pos.qty).toFixed(0)}) ${pos.symbol}`);
       return true;
     } catch (e) { log('auto close:', e.message); return false; } finally { st.busy = false; }
@@ -194,19 +179,14 @@ export function startStrategy({ feed, backend, secret, log }) {
     const combined = st.p1 > 0 && st.p5 > 0 ? 'strong-buy' : st.p1 < 0 && st.p5 < 0 ? 'strong-sell' : 'neutral';
     if (combined !== st.prevCombined) {
       st.prevCombined = combined;
-      if (entryWindowOpen() && (combined === 'strong-buy' || combined === 'strong-sell')) {
-        const want = combined === 'strong-buy' ? 'CE' : 'PE';
-        const held = st.pos?.type;
-        if (held === want) { /* already on the right side */ }
-        else if (st.pos) {
-          // Signal reversed: square off the opposite-side option, then enter the new side.
-          closeAt(st.pos, 'Signal reversal').then((ok) => { if (ok) tryOpen(tick.s, want); });
-        } else {
-          tryOpen(tick.s, want);
-        }
+      // On a strong signal (incl. a reversal) open the matching side if not already held — the
+      // opposite option is LEFT OPEN (it chases out / is cut manually). One CE + one PE per symbol.
+      if (entryWindowOpen()) {
+        if (combined === 'strong-buy') tryOpen(tick.s, 'CE');
+        else if (combined === 'strong-sell') tryOpen(tick.s, 'PE');
       }
     }
-    if (st.pos) maybeAverage(tick.s);
+    // No auto-averaging — the positions page prompts the user to average instead.
   }
 
   function onDepth(d) {
@@ -214,12 +194,15 @@ export function startStrategy({ feed, backend, secret, log }) {
     if (!m) return;
     const sid = m[1];
     optDepth.set(sid, d);
-    for (const sym of SYMBOLS) { const pos = state[sym].pos; if (pos && String(pos.securityId) === sid) manageTp(pos); }
+    for (const sym of SYMBOLS) for (const t of ['CE', 'PE']) {
+      const pos = state[sym].pos[t];
+      if (pos && String(pos.securityId) === sid) manageTp(pos);
+    }
   }
 
   async function bootstrap() {
     for (const sym of SYMBOLS) {
-      state[sym] = { bars: [], spot: null, chain: null, atm: null, p1: 0, p5: 0, prevCombined: 'neutral', pos: null, busy: false };
+      state[sym] = { bars: [], spot: null, chain: null, atm: null, p1: 0, p5: 0, prevCombined: 'neutral', pos: { CE: null, PE: null }, busy: false };
       try { const seed = await api(`/api/auto/seed/${encodeURIComponent(sym)}`); state[sym].bars = seed.bars.map((b) => ({ ts_epoch: b.ts, open: b.open, high: b.high, low: b.low, close: b.close })); } catch (e) { log('auto seed', sym, e.message); }
       try { state[sym].chain = await api(`/api/auto/chain/${encodeURIComponent(sym)}`); } catch (e) { log('auto chain', sym, e.message); }
       feed.ensure(sym, { mode: 'ticker' });
