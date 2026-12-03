@@ -52,6 +52,36 @@ class HistoryService
         return array_reverse($out);
     }
 
+    /**
+     * Bulk-pull a date range (one Dhan call) and store each trading day. Returns ['days','minutes'].
+     */
+    public function pullRange(string $symbol, string $from, string $to): array
+    {
+        $symbol = strtoupper($symbol);
+        if (! Nifty50::isValid($symbol)) {
+            throw new \InvalidArgumentException("Unknown symbol: $symbol");
+        }
+        if (! DhanClient::isMapped($symbol) || ! DhanCredentials::current()['token']) {
+            return ['days' => 0, 'minutes' => 0];
+        }
+
+        $bars = app(DhanClient::class)->intradayRange($symbol, $from, $to);
+        $byDate = [];
+        foreach ($bars as $b) {
+            $byDate[substr($b['ts'], 0, 10)][] = $b;
+        }
+        $days = 0;
+        $minutes = 0;
+        foreach ($byDate as $date => $dayBars) {
+            $r = $this->storeDay($symbol, $date, $dayBars);
+            if ($r['minutes'] > 0) {
+                $days++;
+                $minutes += $r['minutes'];
+            }
+        }
+        return ['days' => $days, 'minutes' => $minutes];
+    }
+
     /** Update one trading day for one symbol. Returns ['minutes'=>int,'buckets'=>int]. */
     public function updateDay(string $symbol, string $date): array
     {
@@ -65,7 +95,17 @@ class HistoryService
             return ['minutes' => 0, 'buckets' => 0];
         }
 
-        $oneMin = UtBot::compute($oneMin, 1, 10);
+        return $this->storeDay($symbol, $date, $oneMin);
+    }
+
+    /** Compute UT Bot + 5-min flags for a day's raw 1-min bars and store (replacing that day). */
+    public function storeDay(string $symbol, string $date, array $oneMinRaw): array
+    {
+        $symbol = strtoupper($symbol);
+        if (! $oneMinRaw) {
+            return ['minutes' => 0, 'buckets' => 0];
+        }
+        $oneMin = UtBot::compute($oneMinRaw, 1, 10);
 
         // Resample to 5-minute, compute UT Bot, index flags by bucket-start timestamp.
         $fiveMin = UtBot::compute($this->resample5($oneMin), 1, 10);

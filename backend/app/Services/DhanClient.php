@@ -79,6 +79,46 @@ class DhanClient
         return $this->toBars($resp->json(), $date);
     }
 
+    /** 1-minute candles across a date range in ONE call (Dhan serves ~months of intraday). */
+    public function intradayRange(string $symbol, string $from, string $to): array
+    {
+        $m = self::mapping($symbol);
+        if (! $m) {
+            return [];
+        }
+        $resp = $this->post('/charts/intraday', [
+            'securityId' => $m->security_id,
+            'exchangeSegment' => $m->segment,
+            'instrument' => $m->instrument,
+            'interval' => '1',
+            'oi' => false,
+            'fromDate' => "$from 00:00:00",
+            'toDate' => "$to 00:00:00",
+        ]);
+        if (! $resp->ok()) {
+            throw new \RuntimeException("Dhan intraday range failed for $symbol: HTTP ".$resp->status().' '.substr($resp->body(), 0, 200));
+        }
+        return $this->toBars($resp->json(), null);
+    }
+
+    /** Intraday range for an explicit instrument (securityId/segment/instrument) — e.g. a futures contract. */
+    public function intradayRangeFor(string $securityId, string $segment, string $instrument, string $from, string $to): array
+    {
+        $resp = $this->post('/charts/intraday', [
+            'securityId' => $securityId,
+            'exchangeSegment' => $segment,
+            'instrument' => $instrument,
+            'interval' => '1',
+            'oi' => false,
+            'fromDate' => "$from 00:00:00",
+            'toDate' => "$to 00:00:00",
+        ]);
+        if (! $resp->ok()) {
+            throw new \RuntimeException("Dhan intraday failed for $securityId: HTTP ".$resp->status().' '.substr($resp->body(), 0, 200));
+        }
+        return $this->toBars($resp->json(), null);
+    }
+
     /** Daily candles between two dates (inclusive of from, non-inclusive of to). */
     public function daily(string $symbol, string $from, string $to): array
     {
