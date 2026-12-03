@@ -92,7 +92,7 @@ export default function OptionLadder({ symbol, spot, dir }) {
       await buyLeg({
         stage, security_id: l.securityId, segment: l.segment, underlying: chain.underlying,
         strike, option_type: type, expiry: chain.expiry, dhan_symbol: l.dhanSymbol,
-        lot_size: lot || 1, price,
+        lot_size: lot || 1, price, underlying_price: spot ?? null,
       });
       loadPositions();
     } catch { /* surfaced by the disabled state / next load */ }

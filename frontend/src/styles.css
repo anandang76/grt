@@ -512,3 +512,11 @@ main.bare-main{padding-top:0;padding-bottom:6px;min-height:100vh}
 .auto-status.on .auto-dot{background:var(--ok);box-shadow:0 0 0 0 var(--ok);animation:auto-pulse 1.6s ease-out infinite}
 .auto-status.off .auto-dot{background:var(--err)}
 @keyframes auto-pulse{0%{box-shadow:0 0 0 0 rgba(11,138,76,.5)}100%{box-shadow:0 0 0 6px rgba(11,138,76,0)}}
+
+/* ---- Positions: expandable "why" detail ---- */
+.pos-exp{cursor:pointer}
+.pos-exp .exp-caret{color:var(--muted);font-size:10px}
+.pos-table td.reason{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.pos-detail td{background:var(--bg);white-space:normal}
+.pos-why{display:flex;flex-direction:column;gap:3px;font-size:12px;padding:2px 0}
+.pos-why .k{display:inline-block;min-width:44px;color:var(--muted);font-weight:700}

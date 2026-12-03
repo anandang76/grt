@@ -119,7 +119,7 @@ export function startStrategy({ feed, backend, secret, log }) {
     if (ask == null) return; // no price yet
     st.busy = true;
     try {
-      const r = await api('/api/auto/trade', { action: 'open', stage: 'buy', security_id: leg.securityId, segment: leg.segment, underlying: sym, strike: st.atm.strike, option_type: type, expiry: st.chain.expiry, dhan_symbol: leg.dhanSymbol, lot_size: st.atm.lot || 1, price: ask });
+      const r = await api('/api/auto/trade', { action: 'open', stage: 'buy', security_id: leg.securityId, segment: leg.segment, underlying: sym, strike: st.atm.strike, option_type: type, expiry: st.chain.expiry, dhan_symbol: leg.dhanSymbol, lot_size: st.atm.lot || 1, price: ask, entry_reason: type === 'CE' ? 'STRONG BUY' : 'STRONG SELL', underlying_price: st.spot });
       openCount++;
       st.pos = { id: r.position.id, symbol: sym, securityId: leg.securityId, type, avg: r.position.avg_price, qty: r.position.qty, legs: 1, strike: st.atm.strike, segment: leg.segment, dhanSymbol: leg.dhanSymbol, lot: st.atm.lot || 1, peakGain: 0, armed: false, entryUnderlying: st.spot };
       feed.ensure(`OPT:${leg.securityId}`, { segment: leg.segment, securityId: leg.securityId, mode: 'full' });
@@ -156,7 +156,7 @@ export function startStrategy({ feed, backend, secret, log }) {
     if (bid == null) return false;
     st.busy = true;
     try {
-      await api('/api/auto/trade', { action: 'close', id: pos.id, price: bid });
+      await api('/api/auto/trade', { action: 'close', id: pos.id, price: bid, reason, underlying_price: st.spot });
       openCount = Math.max(0, openCount - 1);
       st.pos = null;
       log(`AUTO CLOSE(${reason}) ${pos.dhanSymbol} @ ${bid} (${((bid - pos.avg) * pos.qty).toFixed(0)}) ${pos.symbol}`);
@@ -180,7 +180,8 @@ export function startStrategy({ feed, backend, secret, log }) {
     const give = bigProfit ? Math.max(0.1, cfg.giveback * 0.4) : cfg.giveback;
     const hit = gain >= cfg.hardCap || rupee >= RUPEE_PROFIT_HARD || gain <= pos.peakGain - give;
     if (!hit) return;
-    await closeAt(pos, `+${gain.toFixed(2)}`);
+    const reason = rupee >= RUPEE_PROFIT_HARD ? 'Profit ₹ cap' : gain >= cfg.hardCap ? 'Hard target' : 'Chase trail';
+    await closeAt(pos, reason);
   }
 
   function onTick(tick) {
@@ -199,7 +200,7 @@ export function startStrategy({ feed, backend, secret, log }) {
         if (held === want) { /* already on the right side */ }
         else if (st.pos) {
           // Signal reversed: square off the opposite-side option, then enter the new side.
-          closeAt(st.pos, 'reversal').then((ok) => { if (ok) tryOpen(tick.s, want); });
+          closeAt(st.pos, 'Signal reversal').then((ok) => { if (ok) tryOpen(tick.s, want); });
         } else {
           tryOpen(tick.s, want);
         }

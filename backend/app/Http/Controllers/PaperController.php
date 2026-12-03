@@ -38,14 +38,17 @@ class PaperController extends Controller
             'dhan_symbol' => 'nullable|string|max:80',
             'lot_size' => 'required|integer|min:1|max:100000',
             'price' => 'required|numeric|min:0.01|max:1000000',
+            'underlying_price' => 'nullable|numeric',
         ]);
 
-        return ['position' => $this->paper->addFill($r->user()->id, $data, $data['stage'], (float) $data['price'], 'manual')];
+        $meta = ['entry_reason' => 'Manual buy', 'entry_underlying' => $data['underlying_price'] ?? null];
+        return ['position' => $this->paper->addFill($r->user()->id, $data, $data['stage'], (float) $data['price'], 'manual', $meta)];
     }
 
     public function squareOff(Request $r, int $id): array
     {
-        $data = $r->validate(['price' => 'required|numeric|min:0|max:1000000']);
-        return ['position' => $this->paper->squareOff($r->user()->id, $id, (float) $data['price'])];
+        $data = $r->validate(['price' => 'required|numeric|min:0|max:1000000', 'underlying_price' => 'nullable|numeric']);
+        $meta = ['exit_reason' => 'Manual square off', 'exit_underlying' => $data['underlying_price'] ?? null];
+        return ['position' => $this->paper->squareOff($r->user()->id, $id, (float) $data['price'], $meta)];
     }
 }

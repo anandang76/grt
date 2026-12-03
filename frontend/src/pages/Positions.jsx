@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loading } from '../components/ui';
 import { useOptionFeed } from '../hooks/useOptionFeed';
@@ -12,6 +12,22 @@ const signed = (v) => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${nf.format(M
 const pnlClass = (v) => (v == null ? '' : v >= 0 ? 'pos' : 'neg');
 const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : '');
 
+// Expanded "why" row: entry/exit reason, the underlying base price at each, and the fills.
+function PosDetail({ p, cols }) {
+  const base = (v) => (v != null ? `${p.underlying} @ ${fmtPrice(v)}` : '—');
+  return (
+    <tr className="pos-detail">
+      <td colSpan={cols}>
+        <div className="pos-why">
+          <span><b className="k">Entry</b> {p.entry_reason || '—'} · base {base(p.entry_underlying)} · {fmtWhen(p.opened_at)}</span>
+          {p.status === 'closed' && <span><b className="k">Exit</b> {p.exit_reason || '—'} · base {base(p.exit_underlying)} · {fmtWhen(p.closed_at)}</span>}
+          <span className="muted">Fills: {(p.fills || []).map((f) => `${f.stage} ${f.qty}@${fmtPrice(f.price)}`).join('  ·  ') || '—'}</span>
+        </div>
+      </td>
+    </tr>
+  );
+}
+
 export default function Positions() {
   const [data, setData] = useState(null);
   const [busyId, setBusyId] = useState(null);
@@ -19,6 +35,7 @@ export default function Positions() {
   const load = useCallback(() => getPositions().then(setData).catch(() => setData({ positions: [] })), []);
   useEffect(() => { load(); }, [load]);
 
+  const [detailId, setDetailId] = useState(null);
   const [auto, setAuto] = useState(null);
   useEffect(() => {
     const tick = () => getAutoStatus().then(setAuto).catch(() => setAuto({ running: false }));
@@ -127,17 +144,20 @@ export default function Positions() {
             </thead>
             <tbody>
               {live.map(({ p, l }) => (
-                <tr key={p.id} className={l.sellPnl != null && l.sellPnl < 0 ? 'pos-loss' : ''}>
-                  <td className="when">{fmtWhen(p.opened_at)}</td>
-                  <td className="sym"><b>{p.dhan_symbol || `${p.underlying} ${p.strike} ${p.option_type}`}</b>{p.source === 'auto' && <span className="auto-tag">AUTO</span>}<span className={`exch exch-${exchOf(p.segment).toLowerCase()}`}>{exchOf(p.segment)}</span></td>
-                  <td className="num">{p.qty}</td>
-                  <td className="num">{fmtPrice(p.avg_price)}</td>
-                  <td className="num">{l.ltp != null ? fmtPrice(l.ltp) : '—'}</td>
-                  <td className="num sell-px">{l.sell != null ? fmtPrice(l.sell) : '—'}</td>
-                  <td className={`num ${pnlClass(l.ltpPnl)}`}>{signed(l.ltpPnl)}</td>
-                  <td className={`num ${pnlClass(l.sellPnl)}`}>{signed(l.sellPnl)}</td>
-                  <td className="acts"><button type="button" className={`btn btn-xs btn-danger${l.sellPnl != null && l.sellPnl < 0 ? ' pos-cut' : ''}`} disabled={busyId === p.id} onClick={() => square(p)}>{busyId === p.id ? '…' : l.sellPnl != null && l.sellPnl < 0 ? 'Square off now' : 'Square off'}</button></td>
-                </tr>
+                <Fragment key={p.id}>
+                  <tr className={l.sellPnl != null && l.sellPnl < 0 ? 'pos-loss' : ''}>
+                    <td className="when">{fmtWhen(p.opened_at)}</td>
+                    <td className="sym pos-exp" onClick={() => setDetailId(detailId === p.id ? null : p.id)} title="Show entry reason / base price"><span className="exp-caret">{detailId === p.id ? '▾' : '▸'}</span><b>{p.dhan_symbol || `${p.underlying} ${p.strike} ${p.option_type}`}</b>{p.source === 'auto' && <span className="auto-tag">AUTO</span>}<span className={`exch exch-${exchOf(p.segment).toLowerCase()}`}>{exchOf(p.segment)}</span></td>
+                    <td className="num">{p.qty}</td>
+                    <td className="num">{fmtPrice(p.avg_price)}</td>
+                    <td className="num">{l.ltp != null ? fmtPrice(l.ltp) : '—'}</td>
+                    <td className="num sell-px">{l.sell != null ? fmtPrice(l.sell) : '—'}</td>
+                    <td className={`num ${pnlClass(l.ltpPnl)}`}>{signed(l.ltpPnl)}</td>
+                    <td className={`num ${pnlClass(l.sellPnl)}`}>{signed(l.sellPnl)}</td>
+                    <td className="acts"><button type="button" className={`btn btn-xs btn-danger${l.sellPnl != null && l.sellPnl < 0 ? ' pos-cut' : ''}`} disabled={busyId === p.id} onClick={() => square(p)}>{busyId === p.id ? '…' : l.sellPnl != null && l.sellPnl < 0 ? 'Square off now' : 'Square off'}</button></td>
+                  </tr>
+                  {detailId === p.id && <PosDetail p={p} cols={9} />}
+                </Fragment>
               ))}
             </tbody>
             <tfoot>
@@ -158,28 +178,32 @@ export default function Positions() {
           <div className="pos-scroll">
             <table className="pos-table fixed">
               <colgroup>
-                <col style={{ width: '120px' }} /><col /><col style={{ width: '66px' }} /><col style={{ width: '96px' }} />
-                <col style={{ width: '96px' }} /><col style={{ width: '124px' }} /><col style={{ width: '96px' }} /><col style={{ width: '120px' }} /><col style={{ width: '150px' }} />
+                <col style={{ width: '120px' }} /><col /><col style={{ width: '60px' }} /><col style={{ width: '90px' }} />
+                <col style={{ width: '90px' }} /><col style={{ width: '118px' }} /><col style={{ width: '88px' }} /><col style={{ width: '150px' }} /><col style={{ width: '118px' }} /><col style={{ width: '150px' }} />
               </colgroup>
               <thead>
-                <tr><th>Trade time</th><th>Symbol</th><th className="num">Qty</th><th className="num">Buy price</th><th className="num">Exit</th><th className="num">Realized P&amp;L</th><th className="num">LTP</th><th>Closed</th><th className="acts"></th></tr>
+                <tr><th>Trade time</th><th>Symbol</th><th className="num">Qty</th><th className="num">Buy price</th><th className="num">Exit</th><th className="num">Realized P&amp;L</th><th className="num">LTP</th><th>Exit reason</th><th>Closed</th><th className="acts"></th></tr>
               </thead>
               <tbody>
                 {closed.map((p) => {
                   const ltp = ltpOf(p);
                   const ask = askOf(p) ?? ltp;
                   return (
-                    <tr key={p.id}>
-                      <td className="when">{fmtWhen(p.opened_at)}</td>
-                      <td className="sym"><b>{p.dhan_symbol || `${p.underlying} ${p.strike} ${p.option_type}`}</b><span className={`exch exch-${exchOf(p.segment).toLowerCase()}`}>{exchOf(p.segment)}</span></td>
-                      <td className="num">{p.qty}</td>
-                      <td className="num">{fmtPrice(p.avg_price)}</td>
-                      <td className="num">{fmtPrice(p.exit_price)}</td>
-                      <td className={`num ${pnlClass(p.realized_pnl)}`}>{signed(p.realized_pnl)}</td>
-                      <td className="num">{ltp != null ? fmtPrice(ltp) : '—'}</td>
-                      <td className="when">{fmtWhen(p.closed_at)}</td>
-                      <td className="acts"><button type="button" className="btn btn-xs btn-line" disabled={ask == null || busyId === `r${p.id}`} onClick={() => rebuy(p)}>{busyId === `r${p.id}` ? '…' : `Rebuy @ ${ask != null ? fmtPrice(ask) : '—'}`}</button></td>
-                    </tr>
+                    <Fragment key={p.id}>
+                      <tr>
+                        <td className="when">{fmtWhen(p.opened_at)}</td>
+                        <td className="sym pos-exp" onClick={() => setDetailId(detailId === p.id ? null : p.id)} title="Show entry/exit reason / base price"><span className="exp-caret">{detailId === p.id ? '▾' : '▸'}</span><b>{p.dhan_symbol || `${p.underlying} ${p.strike} ${p.option_type}`}</b>{p.source === 'auto' && <span className="auto-tag">AUTO</span>}<span className={`exch exch-${exchOf(p.segment).toLowerCase()}`}>{exchOf(p.segment)}</span></td>
+                        <td className="num">{p.qty}</td>
+                        <td className="num">{fmtPrice(p.avg_price)}</td>
+                        <td className="num">{fmtPrice(p.exit_price)}</td>
+                        <td className={`num ${pnlClass(p.realized_pnl)}`}>{signed(p.realized_pnl)}</td>
+                        <td className="num">{ltp != null ? fmtPrice(ltp) : '—'}</td>
+                        <td className="reason">{p.exit_reason || '—'}</td>
+                        <td className="when">{fmtWhen(p.closed_at)}</td>
+                        <td className="acts"><button type="button" className="btn btn-xs btn-line" disabled={ask == null || busyId === `r${p.id}`} onClick={() => rebuy(p)}>{busyId === `r${p.id}` ? '…' : `Rebuy @ ${ask != null ? fmtPrice(ask) : '—'}`}</button></td>
+                      </tr>
+                      {detailId === p.id && <PosDetail p={p} cols={10} />}
+                    </Fragment>
                   );
                 })}
               </tbody>

@@ -127,8 +127,9 @@ class AutoController extends Controller
         $uid = $this->userId();
 
         if ($action === 'close') {
-            $data = $r->validate(['id' => 'required|integer', 'price' => 'required|numeric|min:0|max:1000000']);
-            return ['position' => $this->paper->squareOff($uid, (int) $data['id'], (float) $data['price'])];
+            $data = $r->validate(['id' => 'required|integer', 'price' => 'required|numeric|min:0|max:1000000', 'reason' => 'nullable|string|max:60', 'underlying_price' => 'nullable|numeric']);
+            $meta = ['exit_reason' => $data['reason'] ?? 'Auto exit', 'exit_underlying' => $data['underlying_price'] ?? null];
+            return ['position' => $this->paper->squareOff($uid, (int) $data['id'], (float) $data['price'], $meta)];
         }
 
         $data = $r->validate([
@@ -142,7 +143,10 @@ class AutoController extends Controller
             'dhan_symbol' => 'nullable|string|max:80',
             'lot_size' => 'required|integer|min:1|max:100000',
             'price' => 'required|numeric|min:0.01|max:1000000',
+            'entry_reason' => 'nullable|string|max:60',
+            'underlying_price' => 'nullable|numeric',
         ]);
-        return ['position' => $this->paper->addFill($uid, $data, $data['stage'], (float) $data['price'], 'auto')];
+        $meta = ['entry_reason' => $data['entry_reason'] ?? null, 'entry_underlying' => $data['underlying_price'] ?? null];
+        return ['position' => $this->paper->addFill($uid, $data, $data['stage'], (float) $data['price'], 'auto', $meta)];
     }
 }
