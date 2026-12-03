@@ -424,9 +424,9 @@ main.bare-main{padding-top:0;padding-bottom:6px;min-height:100vh}
 .depth-r.buy .p{color:var(--ok)}
 .depth-r.sell .p{color:var(--err)}
 .depth-tot{font-weight:700;border-top:1px solid var(--line);margin-top:2px}
-.depth-bar{display:flex;height:7px;border-radius:4px;overflow:hidden;margin:10px 0 3px}
-.depth-bar .buy{background:var(--ok)}
-.depth-bar .sell{background:var(--err)}
+.depth-bar{display:flex;height:8px;gap:6px;margin:10px 0 3px}
+.depth-bar .buy{background:var(--ok);border-radius:5px}
+.depth-bar .sell{background:var(--err);border-radius:5px}
 .depth-barlbl{display:flex;justify-content:space-between;font-size:11px;font-weight:600}
 .depth-today{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 14px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .depth-today>div{display:flex;justify-content:space-between;font-size:11px;gap:8px}
