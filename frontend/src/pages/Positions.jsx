@@ -11,6 +11,8 @@ const nf = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFra
 const signed = (v) => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${nf.format(Math.abs(v))}`);
 const pnlClass = (v) => (v == null ? '' : v >= 0 ? 'pos' : 'neg');
 const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : '');
+const entryTitle = (p) => [p.entry_reason || '—', p.entry_underlying != null ? `base ${p.underlying} @ ${fmtPrice(p.entry_underlying)}` : null, fmtWhen(p.opened_at)].filter(Boolean).join('  ·  ');
+const exitTitle = (p) => [p.exit_reason || '—', p.exit_underlying != null ? `base ${p.underlying} @ ${fmtPrice(p.exit_underlying)}` : null, fmtWhen(p.closed_at)].filter(Boolean).join('  ·  ');
 
 // Expanded "why" row: entry/exit reason, the underlying base price at each, and the fills.
 function PosDetail({ p, cols }) {
@@ -148,7 +150,7 @@ export default function Positions() {
                   <tr className={l.sellPnl != null && l.sellPnl < 0 ? 'pos-loss' : ''}>
                     <td className="when">{fmtWhen(p.opened_at)}</td>
                     <td className="sym pos-exp" onClick={() => setDetailId(detailId === p.id ? null : p.id)} title="Show entry reason / base price"><span className="exp-caret">{detailId === p.id ? '▾' : '▸'}</span><b>{p.dhan_symbol || `${p.underlying} ${p.strike} ${p.option_type}`}</b>{p.source === 'auto' && <span className="auto-tag">AUTO</span>}<span className={`exch exch-${exchOf(p.segment).toLowerCase()}`}>{exchOf(p.segment)}</span></td>
-                    <td className="reason">{p.entry_reason || '—'}{p.entry_underlying != null && <span className="muted"> · {fmtPrice(p.entry_underlying)}</span>}</td>
+                    <td className="reason" title={entryTitle(p)}>{p.entry_reason || '—'}{p.entry_underlying != null && <span className="muted"> · {fmtPrice(p.entry_underlying)}</span>}</td>
                     <td className="num">{p.qty}</td>
                     <td className="num">{fmtPrice(p.avg_price)}</td>
                     <td className="num">{l.ltp != null ? fmtPrice(l.ltp) : '—'}</td>
@@ -194,13 +196,13 @@ export default function Positions() {
                       <tr>
                         <td className="when">{fmtWhen(p.opened_at)}</td>
                         <td className="sym pos-exp" onClick={() => setDetailId(detailId === p.id ? null : p.id)} title="Show entry/exit reason / base price"><span className="exp-caret">{detailId === p.id ? '▾' : '▸'}</span><b>{p.dhan_symbol || `${p.underlying} ${p.strike} ${p.option_type}`}</b>{p.source === 'auto' && <span className="auto-tag">AUTO</span>}<span className={`exch exch-${exchOf(p.segment).toLowerCase()}`}>{exchOf(p.segment)}</span></td>
-                        <td className="reason">{p.entry_reason || '—'}{p.entry_underlying != null && <span className="muted"> · {fmtPrice(p.entry_underlying)}</span>}</td>
+                        <td className="reason" title={entryTitle(p)}>{p.entry_reason || '—'}{p.entry_underlying != null && <span className="muted"> · {fmtPrice(p.entry_underlying)}</span>}</td>
                         <td className="num">{p.qty}</td>
                         <td className="num">{fmtPrice(p.avg_price)}</td>
                         <td className="num">{fmtPrice(p.exit_price)}</td>
                         <td className={`num ${pnlClass(p.realized_pnl)}`}>{signed(p.realized_pnl)}</td>
                         <td className="num">{ltp != null ? fmtPrice(ltp) : '—'}</td>
-                        <td className="reason">{p.exit_reason || '—'}</td>
+                        <td className="reason" title={exitTitle(p)}>{p.exit_reason || '—'}</td>
                         <td className="when">{fmtWhen(p.closed_at)}</td>
                         <td className="acts"><button type="button" className="btn btn-xs btn-line" disabled={ask == null || busyId === `r${p.id}`} onClick={() => rebuy(p)}>{busyId === `r${p.id}` ? '…' : `Rebuy @ ${ask != null ? fmtPrice(ask) : '—'}`}</button></td>
                       </tr>
