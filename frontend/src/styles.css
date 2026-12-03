@@ -520,3 +520,5 @@ main.bare-main{padding-top:0;padding-bottom:6px;min-height:100vh}
 .pos-detail td{background:var(--bg);white-space:normal}
 .pos-why{display:flex;flex-direction:column;gap:3px;font-size:12px;padding:2px 0}
 .pos-why .k{display:inline-block;min-width:44px;color:var(--muted);font-weight:700}
+
+.pos-tot-extra{text-align:left;font-weight:600;white-space:nowrap}

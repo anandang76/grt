@@ -190,10 +190,10 @@ export default function Positions() {
             <table className="pos-table fixed">
               <colgroup>
                 <col style={{ width: '120px' }} /><col /><col style={{ width: '150px' }} /><col style={{ width: '60px' }} /><col style={{ width: '90px' }} />
-                <col style={{ width: '90px' }} /><col style={{ width: '118px' }} /><col style={{ width: '84px' }} /><col style={{ width: '118px' }} /><col style={{ width: '84px' }} /><col style={{ width: '140px' }} /><col style={{ width: '118px' }} /><col style={{ width: '150px' }} />
+                <col style={{ width: '90px' }} /><col style={{ width: '118px' }} /><col style={{ width: '88px' }} /><col style={{ width: '150px' }} /><col style={{ width: '118px' }} /><col style={{ width: '150px' }} />
               </colgroup>
               <thead>
-                <tr><th>Trade time</th><th>Symbol</th><th>Buy reason</th><th className="num">Qty</th><th className="num">Buy price</th><th className="num">Exit</th><th className="num">Realized P&amp;L</th><th className="num">Charges</th><th className="num">Net P&amp;L</th><th className="num">LTP</th><th>Exit reason</th><th>Closed</th><th className="acts"></th></tr>
+                <tr><th>Trade time</th><th>Symbol</th><th>Buy reason</th><th className="num">Qty</th><th className="num">Buy price</th><th className="num">Exit</th><th className="num">Realized P&amp;L</th><th className="num">LTP</th><th>Exit reason</th><th>Closed</th><th className="acts"></th></tr>
               </thead>
               <tbody>
                 {closed.map((p) => {
@@ -209,25 +209,24 @@ export default function Positions() {
                         <td className="num">{fmtPrice(p.avg_price)}</td>
                         <td className="num">{fmtPrice(p.exit_price)}</td>
                         <td className={`num ${pnlClass(p.realized_pnl)}`}>{signed(p.realized_pnl)}</td>
-                        <td className="num neg">−{nf.format(CHARGE_PER_TRADE)}</td>
-                        <td className={`num ${pnlClass((p.realized_pnl || 0) - CHARGE_PER_TRADE)}`}>{signed((p.realized_pnl || 0) - CHARGE_PER_TRADE)}</td>
                         <td className="num">{ltp != null ? fmtPrice(ltp) : '—'}</td>
                         <td className="reason" title={exitTitle(p)}>{p.exit_reason || '—'}</td>
                         <td className="when">{fmtWhen(p.closed_at)}</td>
                         <td className="acts"><button type="button" className="btn btn-xs btn-line" disabled={ask == null || busyId === `r${p.id}`} onClick={() => rebuy(p)}>{busyId === `r${p.id}` ? '…' : `Rebuy @ ${ask != null ? fmtPrice(ask) : '—'}`}</button></td>
                       </tr>
-                      {detailId === p.id && <PosDetail p={p} cols={13} />}
+                      {detailId === p.id && <PosDetail p={p} cols={11} />}
                     </Fragment>
                   );
                 })}
               </tbody>
               <tfoot>
                 <tr className="pos-tot">
-                  <td colSpan={6}>Total</td>
+                  <td colSpan={6}>Total ({closed.length} {closed.length === 1 ? 'trade' : 'trades'})</td>
                   <td className={`num ${pnlClass(totRealized)}`}>{signed(totRealized)}</td>
-                  <td className="num neg">−{nf.format(totCharges)}</td>
-                  <td className={`num ${pnlClass(totNet)}`}>{signed(totNet)}</td>
-                  <td colSpan={4}></td>
+                  <td colSpan={4} className="pos-tot-extra">
+                    Charges ({closed.length} × ₹{CHARGE_PER_TRADE}) <b className="neg">−{nf.format(totCharges)}</b>
+                    &nbsp;&nbsp;·&nbsp;&nbsp;Net P&amp;L <b className={pnlClass(totNet)}>{signed(totNet)}</b>
+                  </td>
                 </tr>
               </tfoot>
             </table>
