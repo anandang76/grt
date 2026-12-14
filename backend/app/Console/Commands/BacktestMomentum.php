@@ -23,7 +23,7 @@ class BacktestMomentum extends Command
 {
     protected $signature = 'grt:backtest-momentum {--mode=flip} {--days=30} {--tf=15} {--fast=9} {--slow=21}
         {--contract= : futdec|futjan|"" (underlying)} {--charge=150}
-        {--band=0.0015} {--target=6000} {--stop=3000} {--rsi=14} {--os=30} {--ob=70} {--log}';
+        {--band=0.0015} {--target=6000} {--stop=3000} {--rsi=14} {--os=30} {--ob=70} {--log} {--symbol=}';
 
     protected $description = 'Backtest momentum/trend/target-stop/mean-reversion models over the master list';
 
@@ -38,7 +38,7 @@ class BacktestMomentum extends Command
         $this->o['band'] = (float) $this->option('band');
         $this->o['slow'] = max($this->o['fast'] + 1, $this->o['slow']);
         $contract = (string) $this->option('contract');
-        $symbols = MasterList::symbols();
+        $symbols = $this->option('symbol') ? [strtoupper($this->option('symbol'))] : MasterList::symbols();
         if (! $symbols) {
             $this->error('Master list empty.');
             return self::FAILURE;
