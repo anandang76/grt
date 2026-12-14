@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\Schema;
  */
 class IntradayReport extends Command
 {
-    protected $signature = 'grt:intraday-report {symbol=TMPV} {--days=30} {--qty=50} {--tf=5} {--charge=0}';
+    protected $signature = 'grt:intraday-report {symbol=TMPV} {--days=30} {--qty=50} {--tf=5} {--charge=0}
+        {--signal=utbot : utbot|trend} {--fast=9} {--slow=21} {--band=0.0015}';
 
     protected $description = 'Intraday long-only buy/sell-on-signal report for one script';
 
@@ -28,6 +29,10 @@ class IntradayReport extends Command
         $qty = (int) $this->option('qty');
         $tf = max(1, (int) $this->option('tf'));
         $charge = (int) $this->option('charge');
+        $signal = (string) $this->option('signal');
+        $fast = (int) $this->option('fast');
+        $slow = max($fast + 1, (int) $this->option('slow'));
+        $band = (float) $this->option('band');
         $table = CandleTable::name($symbol);
         if (! Schema::hasTable($table)) {
             $this->error("No data for $symbol.");
@@ -40,8 +45,11 @@ class IntradayReport extends Command
             return self::FAILURE;
         }
 
-        $this->info(sprintf('%s · intraday LONG-ONLY · %d shares · %dm UT-Bot signal · buy on BUY, sell on SELL, flat at EOD · %d days (%s..%s)',
-            $symbol, $qty, $tf, $dates->count(), $dates->first(), $dates->last()));
+        $sigDesc = $signal === 'trend'
+            ? sprintf('%dm trend filter (EMA %d/%d, band %.2f%%) — long only in an up-trend, flat in chop', $tf, $fast, $slow, $band * 100)
+            : sprintf('%dm UT-Bot signal · buy on BUY, sell on SELL', $tf);
+        $this->info(sprintf('%s · intraday LONG-ONLY · %d shares · %s · flat at EOD · %d days (%s..%s)',
+            $symbol, $qty, $sigDesc, $dates->count(), $dates->first(), $dates->last()));
         $this->line(str_repeat('─', 78));
         $this->line(sprintf('%-11s %-16s %-16s %5s %12s %-10s', 'DATE', 'BUY (time@price)', 'SELL (time@price)', 'QTY', 'P&L', 'EXIT'));
 
@@ -52,7 +60,7 @@ class IntradayReport extends Command
         $worst = ['d' => '', 'p' => INF];
 
         foreach ($dates as $date) {
-            [$dayTrades, $dayPnl] = $this->simDay($table, $date, $qty, $tf);
+            [$dayTrades, $dayPnl] = $this->simDay($table, $date, $qty, $tf, $signal, $fast, $slow, $band);
             foreach ($dayTrades as $t) {
                 $grand += $t['pnl'];
                 $trades++;
@@ -84,7 +92,7 @@ class IntradayReport extends Command
     }
 
     /** @return array{0:array,1:float} day trades + day pnl */
-    private function simDay(string $table, string $date, int $qty, int $tf): array
+    private function simDay(string $table, string $date, int $qty, int $tf, string $signal = 'utbot', int $fast = 9, int $slow = 21, float $band = 0.0015): array
     {
         $warmFrom = CarbonImmutable::parse($date)->subDays(5)->format('Y-m-d');
         $rows = DB::table($table)->where('trade_date', '>=', $warmFrom)->where('trade_date', '<=', $date)->orderBy('ts')->get();
@@ -110,7 +118,6 @@ class IntradayReport extends Command
         if ($cur) {
             $bars[] = $cur;
         }
-        $bars = UtBot::compute($bars, 1, 10);
 
         $hm = fn ($e) => gmdate('H:i', $e + 19800);
         $trades = [];
@@ -118,9 +125,42 @@ class IntradayReport extends Command
         $holding = false;
         $buy = 0.0;
         $buyT = '';
-        $prevPos = 0;
         $lastClose = null;
         $lastEpoch = null;
+
+        // Trend-filter signal: long only while the up-trend is real (EMA sep > band); flat otherwise.
+        if ($signal === 'trend') {
+            $closes = array_column($bars, 'close');
+            $ef = $this->ema($closes, $fast);
+            $es = $this->ema($closes, $slow);
+            foreach ($bars as $i => $b) {
+                if ($b['date'] !== $date) {
+                    continue;
+                }
+                $lastClose = $b['close'];
+                $lastEpoch = $b['epoch'];
+                $wantLong = ($ef[$i] - $es[$i]) / $b['close'] > $band;
+                if ($wantLong && ! $holding) {
+                    $holding = true;
+                    $buy = $b['close'];
+                    $buyT = $hm($b['epoch']);
+                } elseif (! $wantLong && $holding) {
+                    $pnl = ($b['close'] - $buy) * $qty;
+                    $trades[] = ['buy' => $buy, 'buyT' => $buyT, 'sell' => $b['close'], 'sellT' => $hm($b['epoch']), 'pnl' => $pnl, 'exit' => 'trend end'];
+                    $dayPnl += $pnl;
+                    $holding = false;
+                }
+            }
+            if ($holding && $lastClose !== null) {
+                $pnl = ($lastClose - $buy) * $qty;
+                $trades[] = ['buy' => $buy, 'buyT' => $buyT, 'sell' => $lastClose, 'sellT' => $hm($lastEpoch), 'pnl' => $pnl, 'exit' => 'EOD'];
+                $dayPnl += $pnl;
+            }
+            return [$trades, $dayPnl];
+        }
+
+        $bars = UtBot::compute($bars, 1, 10);
+        $prevPos = 0;
 
         foreach ($bars as $b) {
             if ($b['date'] !== $date) {               // warmup — track signal only
@@ -153,6 +193,18 @@ class IntradayReport extends Command
         }
 
         return [$trades, $dayPnl];
+    }
+
+    private function ema(array $v, int $period): array
+    {
+        $k = 2 / ($period + 1);
+        $out = [];
+        $prev = null;
+        foreach ($v as $i => $x) {
+            $prev = $prev === null ? $x : $x * $k + $prev * (1 - $k);
+            $out[$i] = $prev;
+        }
+        return $out;
     }
 
     private function rs(float $v): string
